@@ -93,19 +93,20 @@ export default function ProductDetailPage({
     .filter((p) => p.id !== product.id && p.stock > 0)
     .slice(0, 4);
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
+  const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const finalName = authorName.trim() || currentUser?.name || '';
     if (finalName.length < 2 || comment.trim().length < 5) {
       showToast('Completează numele și un mesaj de minim 5 caractere.');
       return;
     }
-    addReview({
+    const created = await addReview({
       productId: product.id,
       authorName: finalName,
       rating,
       comment,
     });
+    if (!created) return;
     setComment('');
     showToast(
       settings.requireReviewApproval

@@ -8,7 +8,7 @@ import type {
   StoredAccount,
 } from './types';
 
-export const ADMIN_EMAILS = ['alina@cutthrd.com', 'maria@cutthrd.com'];
+export const ADMIN_EMAILS = ['blapivus@gmail.com', 'alina@cutthrd.com', 'maria@cutthrd.com'];
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   hoodies: 'Hoodies',

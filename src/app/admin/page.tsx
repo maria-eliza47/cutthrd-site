@@ -20,12 +20,12 @@ import {
   ShieldCheck,
   Star,
   Trash2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
-import { compressImageFile, slugify } from '@/lib/imageUtils';
+import { slugify } from '@/lib/imageUtils';
 import {
-  ADMIN_EMAILS,
   CATEGORY_LABELS,
   TECHNIQUE_SUGGESTIONS,
 } from '@/lib/seedData';
@@ -51,13 +51,17 @@ const EMPTY_FORM = {
 export default function AdminPage() {
   const {
     currentUser,
+    supabaseStatus,
+    adminUsers,
     products,
     orders,
     gallery,
     reviews,
     settings,
+    setAuthModalOpen,
     signIn,
     loginAsDemoAdmin,
+    uploadImage,
     addProduct,
     updateProduct,
     deleteProduct,
@@ -68,6 +72,8 @@ export default function AdminPage() {
     toggleReviewApproval,
     deleteReview,
     updateSettings,
+    addAdminUser,
+    removeAdminUser,
     resetDemoData,
     showToast,
   } = useStore();
@@ -78,6 +84,7 @@ export default function AdminPage() {
   // Lock screen login state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Product modal state
@@ -85,15 +92,20 @@ export default function AdminPage() {
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [savingProduct, setSavingProduct] = useState(false);
 
   // Gallery upload state
   const [galImage, setGalImage] = useState('');
   const [galCaption, setGalCaption] = useState('');
   const [galTag, setGalTag] = useState('LOOKBOOK');
   const [galProductSlug, setGalProductSlug] = useState('');
+  const [uploadingGal, setUploadingGal] = useState(false);
 
-  // Settings form state
+  // Settings & Admin team state
   const [settingsDraft, setSettingsDraft] = useState(settings);
+  const [newAdminName, setNewAdminName] = useState('');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [adminTeamError, setAdminTeamError] = useState<string | null>(null);
 
   const isAdmin = currentUser?.role === 'admin';
 
@@ -114,19 +126,43 @@ export default function AdminPage() {
     );
   }, [products, prodSearch]);
 
+  const statusBadge =
+    supabaseStatus === 'connected' ? (
+      <span className="inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+        ● SUPABASE LIVE
+      </span>
+    ) : supabaseStatus === 'needs_sql' ? (
+      <span className="inline-flex items-center gap-1.5 border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
+        ● RULEAZĂ schema.sql ÎN SUPABASE
+      </span>
+    ) : (
+      <span className="inline-flex items-center gap-1.5 border border-[#404040] bg-[#161616] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#9ca3af]">
+        MOD DEMO LOCAL
+      </span>
+    );
+
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-md px-4 py-16">
         <div className="border border-[#262626] bg-[#0c0c0c] p-7">
-          <div className="mb-4 flex items-center gap-2.5 text-[#f2f0eb]">
-            <Lock className="h-5 w-5" aria-hidden="true" />
-            <h1 className="font-mono text-sm font-bold uppercase tracking-widest">
-              Acces Restricționat — Admin CUTTHRD
-            </h1>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[#f2f0eb]">
+              <Lock className="h-5 w-5" aria-hidden="true" />
+              <h1 className="font-mono text-sm font-bold uppercase tracking-widest">
+                Admin CUTTHRD
+              </h1>
+            </div>
+            {statusBadge}
           </div>
           <p className="text-sm leading-relaxed text-[#9ca3af]">
-            Această zonă este dedicată exclusiv <strong className="text-[#f2f0eb]">Alinei și Mariei</strong> ({ADMIN_EMAILS.join(', ')}) pentru gestionarea produselor, comenzilor și galeriei.
+            Acces dedicat exclusiv <strong className="text-[#f2f0eb]">Mariei și Alinei</strong> pentru gestionarea produselor, comenzilor și galeriei.
           </p>
+
+          {supabaseStatus === 'needs_sql' && (
+            <p className="mt-3 border border-amber-500/40 bg-amber-950/20 p-3 font-mono text-xs text-amber-200">
+              Cheile Supabase sunt conectate, dar tabelele nu există încă. Rulează fișierul <code>supabase/schema.sql</code> în SQL Editor din Supabase.
+            </p>
+          )}
 
           {currentUser && (
             <p className="mt-3 border border-[#ef4444]/40 bg-[#ef4444]/10 p-3 font-mono text-xs text-[#fca5a5]">
@@ -135,14 +171,19 @@ export default function AdminPage() {
           )}
 
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               setLoginError(null);
-              const res = signIn(loginEmail, loginPassword);
-              if (!res.ok) {
-                setLoginError(res.error);
-              } else if (res.user.role !== 'admin') {
-                setLoginError('Acest cont nu are permisiuni de Admin.');
+              setLoginLoading(true);
+              try {
+                const res = await signIn(loginEmail, loginPassword);
+                if (!res.ok) {
+                  setLoginError(res.error);
+                } else if (res.user.role !== 'admin') {
+                  setLoginError('Acest email nu este în lista de administratori CUTTHRD.');
+                }
+              } finally {
+                setLoginLoading(false);
               }
             }}
             className="mt-5 space-y-4"
@@ -161,7 +202,7 @@ export default function AdminPage() {
                 required
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="alina@cutthrd.com"
+                placeholder="blapivus@gmail.com"
                 className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
               />
             </div>
@@ -189,33 +230,49 @@ export default function AdminPage() {
             )}
             <button
               type="submit"
-              className="min-h-11 w-full border border-[#f2f0eb] bg-[#f2f0eb] font-mono text-xs font-bold uppercase tracking-widest text-[#080808]"
+              disabled={loginLoading}
+              className="min-h-11 w-full border border-[#f2f0eb] bg-[#f2f0eb] font-mono text-xs font-bold uppercase tracking-widest text-[#080808] disabled:opacity-60"
             >
-              Intră în Panou Admin
+              {loginLoading ? 'Se verifică...' : 'Intră în Panou Admin'}
             </button>
           </form>
 
-          <div className="mt-6 border-t border-[#222222] pt-4">
-            <p className="mb-2.5 font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
-              Testare rapidă locală (Demo):
-            </p>
-            <div className="grid grid-cols-2 gap-2">
+          {supabaseStatus === 'connected' ? (
+            <div className="mt-5 border-t border-[#222222] pt-4 text-center">
+              <p className="text-xs text-[#9ca3af]">
+                Prima dată când intri cu <strong className="text-[#f2f0eb]">blapivus@gmail.com</strong>?
+              </p>
               <button
                 type="button"
-                onClick={() => loginAsDemoAdmin('alina')}
-                className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
+                onClick={() => setAuthModalOpen(true)}
+                className="mt-2 font-mono text-xs uppercase tracking-wider text-[#f2f0eb] underline"
               >
-                Intră ca Alina
-              </button>
-              <button
-                type="button"
-                onClick={() => loginAsDemoAdmin('maria')}
-                className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
-              >
-                Intră ca Maria
+                Creează-ți parola acum (Sign Up)
               </button>
             </div>
-          </div>
+          ) : (
+            <div className="mt-6 border-t border-[#222222] pt-4">
+              <p className="mb-2.5 font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
+                Testare rapidă locală (Demo):
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => loginAsDemoAdmin('alina')}
+                  className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
+                >
+                  Intră ca Alina
+                </button>
+                <button
+                  type="button"
+                  onClick={() => loginAsDemoAdmin('maria')}
+                  className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
+                >
+                  Intră ca Maria
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -250,15 +307,22 @@ export default function AdminPage() {
     if (files.length === 0) return;
     setUploadingPhotos(true);
     try {
-      const compressed = await Promise.all(
-        files.map((file) => compressImageFile(file, 1200, 0.82))
+      const uploadedUrls = await Promise.all(
+        files.map((file) => uploadImage(file, 'products'))
       );
       setForm((prev) => ({
         ...prev,
-        images: [...prev.images, ...compressed],
+        images: [...prev.images, ...uploadedUrls],
       }));
-    } catch {
-      showToast('Eroare la procesarea imaginii.');
+      showToast(
+        supabaseStatus === 'connected'
+          ? 'Pozele au fost încărcate în Supabase Storage!'
+          : 'Pozele au fost pregătite.'
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Eroare la încărcarea imaginii.'
+      );
     } finally {
       setUploadingPhotos(false);
       e.target.value = '';
@@ -274,7 +338,7 @@ export default function AdminPage() {
     }));
   };
 
-  const handleSaveProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const price = Number(form.priceRon);
     if (!form.title.trim() || Number.isNaN(price) || price <= 0) {
@@ -284,48 +348,54 @@ export default function AdminPage() {
     const finalImages =
       form.images.length > 0 ? form.images : ['/images/cutthrd-logo.png'];
 
-    if (editingProductId) {
-      updateProduct(editingProductId, {
-        title: form.title.trim(),
-        priceRon: price,
-        category: form.category,
-        size: form.size.trim(),
-        measurements: form.measurements.trim(),
-        material: form.material.trim(),
-        careInstructions: form.careInstructions.trim(),
-        description: form.description.trim(),
-        techniques: form.techniques,
-        images: finalImages,
-        stock: form.stock,
-      });
-      showToast(`Produs actualizat: ${form.title}`);
-    } else {
-      const baseSlug = slugify(form.title) || `piece-${Date.now()}`;
-      const uniqueSlug = products.some((p) => p.slug === baseSlug)
-        ? `${baseSlug}-${Date.now().toString().slice(-4)}`
-        : baseSlug;
+    setSavingProduct(true);
+    try {
+      if (editingProductId) {
+        await updateProduct(editingProductId, {
+          title: form.title.trim(),
+          priceRon: price,
+          category: form.category,
+          size: form.size.trim(),
+          measurements: form.measurements.trim(),
+          material: form.material.trim(),
+          careInstructions: form.careInstructions.trim(),
+          description: form.description.trim(),
+          techniques: form.techniques,
+          images: finalImages,
+          stock: form.stock,
+        });
+        showToast(`Produs actualizat: ${form.title}`);
+      } else {
+        const baseSlug = slugify(form.title) || `piece-${Date.now()}`;
+        const uniqueSlug = products.some((p) => p.slug === baseSlug)
+          ? `${baseSlug}-${Date.now().toString().slice(-4)}`
+          : baseSlug;
 
-      addProduct({
-        slug: uniqueSlug,
-        title: form.title.trim(),
-        priceRon: price,
-        category: form.category,
-        size: form.size.trim() || 'One Size',
-        measurements: form.measurements.trim() || 'Măsurători la cerere',
-        material: form.material.trim(),
-        careInstructions: form.careInstructions.trim(),
-        description:
-          form.description.trim() ||
-          'Piesă unicat 1 of 1 realizată manual în atelierul CUTTHRD.',
-        techniques: form.techniques.length > 0 ? form.techniques : ['1 of 1'],
-        images: finalImages,
-        stock: form.stock,
-        isUnique: true,
-        featured: true,
-      });
-      showToast(`Piesă adăugată pe site: ${form.title}`);
+        const created = await addProduct({
+          slug: uniqueSlug,
+          title: form.title.trim(),
+          priceRon: price,
+          category: form.category,
+          size: form.size.trim() || 'One Size',
+          measurements: form.measurements.trim() || 'Măsurători la cerere',
+          material: form.material.trim(),
+          careInstructions: form.careInstructions.trim(),
+          description:
+            form.description.trim() ||
+            'Piesă unicat 1 of 1 realizată manual în atelierul CUTTHRD.',
+          techniques: form.techniques.length > 0 ? form.techniques : ['1 of 1'],
+          images: finalImages,
+          stock: form.stock,
+          isUnique: true,
+          featured: true,
+        });
+        if (!created) return;
+        showToast(`Piesă adăugată pe site: ${form.title}`);
+      }
+      setProductModalOpen(false);
+    } finally {
+      setSavingProduct(false);
     }
-    setProductModalOpen(false);
   };
 
   const handleCopyAwbData = async (o: Order) => {
@@ -348,11 +418,12 @@ export default function AdminPage() {
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#262626] pb-6">
         <div>
-          <div className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-[#9ca3af]">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-widest text-[#9ca3af]">
             <ShieldCheck className="h-4 w-4 text-[#f2f0eb]" aria-hidden="true" />
-            <span>PANOU ADMINISTRARE • CONECTAT CA {currentUser.name}</span>
+            <span>PANOU ADMIN • {currentUser.email}</span>
+            {statusBadge}
           </div>
-          <h1 className="mt-1 font-display text-3xl font-extrabold uppercase text-[#f2f0eb]">
+          <h1 className="mt-1.5 font-display text-3xl font-extrabold uppercase text-[#f2f0eb]">
             CUTTHRD Studio Admin
           </h1>
         </div>
@@ -629,18 +700,19 @@ export default function AdminPage() {
       {tab === 'gallery' && (
         <div className="grid gap-8 lg:grid-cols-12">
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (!galImage || !galCaption.trim()) {
                 showToast('Încarcă o poză și scrie o descriere.');
                 return;
               }
-              addGalleryItem({
+              const created = await addGalleryItem({
                 image: galImage,
                 caption: galCaption.trim(),
                 tag: galTag.trim().toUpperCase() || 'LOOKBOOK',
                 productSlug: galProductSlug || undefined,
               });
+              if (!created) return;
               setGalImage('');
               setGalCaption('');
               setGalProductSlug('');
@@ -666,11 +738,25 @@ export default function AdminPage() {
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
-                  const dataUrl = await compressImageFile(file, 1200, 0.82);
-                  setGalImage(dataUrl);
+                  setUploadingGal(true);
+                  try {
+                    const url = await uploadImage(file, 'gallery');
+                    setGalImage(url);
+                  } catch (err) {
+                    showToast(
+                      err instanceof Error ? err.message : 'Eroare upload.'
+                    );
+                  } finally {
+                    setUploadingGal(false);
+                  }
                 }}
                 className="w-full text-xs text-[#9ca3af]"
               />
+              {uploadingGal && (
+                <p className="mt-1 font-mono text-xs text-[#9ca3af]">
+                  Se încarcă imaginea...
+                </p>
+              )}
               {galImage && (
                 <img
                   src={galImage}
@@ -834,17 +920,21 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* TAB 5: SETTINGS */}
+      {/* TAB 5: SETTINGS & ADMIN TEAM */}
       {tab === 'settings' && (
-        <div className="max-w-2xl border border-[#262626] bg-[#0c0c0c] p-6">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              updateSettings(settingsDraft);
-              showToast('Setările magazinului au fost salvate!');
-            }}
-            className="space-y-4"
-          >
+        <div className="grid gap-8 lg:grid-cols-12">
+          <div className="border border-[#262626] bg-[#0c0c0c] p-6 lg:col-span-7">
+            <h2 className="mb-4 font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
+              Setări Magazin & Livrare
+            </h2>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await updateSettings(settingsDraft);
+                showToast('Setările magazinului au fost salvate!');
+              }}
+              className="space-y-4"
+            >
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label
@@ -1011,20 +1101,120 @@ export default function AdminPage() {
                 Salvează setările
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm('Resetezi toate produsele și comenzile demo la starea inițială?')) {
-                    resetDemoData();
-                  }
-                }}
-                className="inline-flex min-h-11 items-center gap-2 border border-[#333333] px-4 font-mono text-xs uppercase text-[#9ca3af] hover:border-[#f87171] hover:text-[#f87171]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                Resetează demo
-              </button>
+              {supabaseStatus !== 'connected' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm('Resetezi toate produsele și comenzile demo la starea inițială?')) {
+                      resetDemoData();
+                    }
+                  }}
+                  className="inline-flex min-h-11 items-center gap-2 border border-[#333333] px-4 font-mono text-xs uppercase text-[#9ca3af] hover:border-[#f87171] hover:text-[#f87171]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Resetează demo
+                </button>
+              )}
             </div>
           </form>
+          </div>
+
+          {/* Admin Team Manager */}
+          <div className="border border-[#262626] bg-[#0c0c0c] p-6 lg:col-span-5">
+            <h2 className="inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              Echipă Admin (cine poate edita site-ul)
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[#9ca3af]">
+              Doar emailurile din această listă pot adăuga/edita produse, poze și comenzi. Când Alina își face cont cu emailul ei, adaugă-l aici.
+            </p>
+
+            <ul className="mt-4 space-y-2">
+              {adminUsers.map((adm) => (
+                <li
+                  key={adm.email}
+                  className="flex items-center justify-between gap-2 border border-[#242424] bg-[#121212] px-3 py-2.5 font-mono text-xs"
+                >
+                  <div>
+                    <span className="block font-bold text-[#f2f0eb]">{adm.displayName}</span>
+                    <span className="text-[11px] text-[#9ca3af]">{adm.email}</span>
+                  </div>
+                  {adm.email.toLowerCase() !== currentUser.email.toLowerCase() && (
+                    <button
+                      type="button"
+                      onClick={() => removeAdminUser(adm.email)}
+                      aria-label={`Elimină admin ${adm.email}`}
+                      className="p-1.5 text-[#f87171] hover:bg-[#1e1e1e]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAdminTeamError(null);
+                const res = await addAdminUser(newAdminEmail, newAdminName);
+                if (!res.ok) {
+                  setAdminTeamError(res.error ?? 'Eroare la adăugare.');
+                  return;
+                }
+                setNewAdminEmail('');
+                setNewAdminName('');
+                showToast('Administrator nou adăugat!');
+              }}
+              className="mt-5 space-y-3 border-t border-[#222222] pt-4"
+            >
+              <div>
+                <label
+                  htmlFor="new-adm-name"
+                  className="mb-1 block font-mono text-[11px] uppercase text-[#d1d5db]"
+                >
+                  Nume (ex. Alina)
+                </label>
+                <input
+                  id="new-adm-name"
+                  type="text"
+                  required
+                  value={newAdminName}
+                  onChange={(e) => setNewAdminName(e.target.value)}
+                  placeholder="Alina"
+                  className="min-h-10 w-full border border-[#303030] bg-[#080808] px-3 text-sm text-[#f2f0eb]"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="new-adm-email"
+                  className="mb-1 block font-mono text-[11px] uppercase text-[#d1d5db]"
+                >
+                  Email real (ex. alina@gmail.com)
+                </label>
+                <input
+                  id="new-adm-email"
+                  type="email"
+                  required
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  placeholder="email@gmail.com"
+                  className="min-h-10 w-full border border-[#303030] bg-[#080808] px-3 text-sm text-[#f2f0eb]"
+                />
+              </div>
+              {adminTeamError && (
+                <p role="alert" className="font-mono text-xs text-[#f87171]">
+                  {adminTeamError}
+                </p>
+              )}
+              <button
+                type="submit"
+                className="min-h-10 w-full border border-[#f2f0eb] bg-[#f2f0eb] font-mono text-xs font-bold uppercase tracking-widest text-[#080808]"
+              >
+                + Adaugă Admin
+              </button>
+            </form>
+          </div>
         </div>
       )}
 
@@ -1341,9 +1531,14 @@ export default function AdminPage() {
             </button>
             <button
               type="submit"
-              className="min-h-11 border border-[#f2f0eb] bg-[#f2f0eb] px-6 font-mono text-xs font-bold uppercase tracking-widest text-[#080808]"
+              disabled={savingProduct || uploadingPhotos}
+              className="min-h-11 border border-[#f2f0eb] bg-[#f2f0eb] px-6 font-mono text-xs font-bold uppercase tracking-widest text-[#080808] disabled:opacity-60"
             >
-              {editingProductId ? 'Salvează modificările' : 'Publică pe site'}
+              {savingProduct
+                ? 'Se salvează...'
+                : editingProductId
+                  ? 'Salvează modificările'
+                  : 'Publică pe site'}
             </button>
           </div>
         </form>

@@ -6,31 +6,53 @@ import { useStore } from '@/lib/StoreContext';
 import { ModalDialog } from './ModalDialog';
 
 export function AuthModal() {
-  const { authModalOpen, setAuthModalOpen, signIn, signUp, loginAsDemoAdmin } = useStore();
+  const {
+    authModalOpen,
+    setAuthModalOpen,
+    supabaseStatus,
+    signIn,
+    signUp,
+    loginAsDemoAdmin,
+  } = useStore();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (mode === 'signin') {
-      const res = signIn(email, password);
-      if (!res.ok) setError(res.error);
-    } else {
-      if (name.trim().length < 2) {
-        setError('Te rugăm să introduci numele complet.');
-        return;
+    setInfoMessage(null);
+    setLoading(true);
+    try {
+      if (mode === 'signin') {
+        const res = await signIn(email, password);
+        if (!res.ok) setError(res.error);
+      } else {
+        if (name.trim().length < 2) {
+          setError('Te rugăm să introduci numele complet.');
+          return;
+        }
+        if (password.length < 6) {
+          setError('Parola trebuie să aibă cel puțin 6 caractere.');
+          return;
+        }
+        const res = await signUp(name, email, password);
+        if (!res.ok) {
+          setError(res.error);
+        } else if (res.needsEmailConfirmation) {
+          setInfoMessage(
+            'Cont creat! Verifică emailul (inclusiv Spam) pentru link-ul de confirmare, apoi apasă Login.'
+          );
+          setMode('signin');
+        }
       }
-      if (password.length < 6) {
-        setError('Parola trebuie să aibă cel puțin 6 caractere.');
-        return;
-      }
-      const res = signUp(name, email, password);
-      if (!res.ok) setError(res.error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -80,6 +102,7 @@ export function AuthModal() {
             onClick={() => {
               setMode('signup');
               setError(null);
+              setInfoMessage(null);
             }}
             className={`min-h-11 font-mono text-xs font-semibold uppercase tracking-widest transition-colors ${
               mode === 'signup'
@@ -178,6 +201,15 @@ export function AuthModal() {
             />
           </div>
 
+          {infoMessage && (
+            <p
+              role="status"
+              className="border border-emerald-500/40 bg-emerald-950/30 px-3 py-2 font-mono text-xs text-emerald-300"
+            >
+              {infoMessage}
+            </p>
+          )}
+
           {error && (
             <p
               role="alert"
@@ -189,35 +221,45 @@ export function AuthModal() {
 
           <button
             type="submit"
-            className="min-h-12 w-full border border-[#f2f0eb] bg-[#f2f0eb] font-mono text-xs font-bold uppercase tracking-widest text-[#080808] transition-colors hover:bg-transparent hover:text-[#f2f0eb]"
+            disabled={loading}
+            className="min-h-12 w-full border border-[#f2f0eb] bg-[#f2f0eb] font-mono text-xs font-bold uppercase tracking-widest text-[#080808] transition-colors hover:bg-transparent hover:text-[#f2f0eb] disabled:opacity-60"
           >
-            {mode === 'signin' ? 'Intră în cont' : 'Creează cont'}
+            {loading
+              ? 'Se procesează...'
+              : mode === 'signin'
+                ? 'Intră în cont'
+                : 'Creează cont'}
           </button>
         </form>
 
-        {/* Demo team quick access */}
-        <div className="mt-6 border-t border-[#242424] pt-4">
-          <div className="mb-2.5 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#f2f0eb]" aria-hidden="true" />
-            <span>Acces Admin Echipă (Demo local)</span>
+        {supabaseStatus === 'connected' ? (
+          <p className="mt-5 border-t border-[#242424] pt-4 text-center font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
+            Autentificare securizată prin Supabase Auth
+          </p>
+        ) : (
+          <div className="mt-6 border-t border-[#242424] pt-4">
+            <div className="mb-2.5 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#f2f0eb]" aria-hidden="true" />
+              <span>Acces Admin Echipă (Demo local)</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => loginAsDemoAdmin('alina')}
+                className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-[11px] uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
+              >
+                Intră ca Alina
+              </button>
+              <button
+                type="button"
+                onClick={() => loginAsDemoAdmin('maria')}
+                className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-[11px] uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
+              >
+                Intră ca Maria
+              </button>
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => loginAsDemoAdmin('alina')}
-              className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-[11px] uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
-            >
-              Intră ca Alina
-            </button>
-            <button
-              type="button"
-              onClick={() => loginAsDemoAdmin('maria')}
-              className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-[11px] uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
-            >
-              Intră ca Maria
-            </button>
-          </div>
-        </div>
+        )}
       </div>
     </ModalDialog>
   );

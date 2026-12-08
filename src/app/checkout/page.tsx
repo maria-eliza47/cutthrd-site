@@ -176,7 +176,7 @@ export default function CheckoutPage() {
         return;
       }
 
-      const orderRes = placeOrder({
+      const orderRes = await placeOrder({
         customerName,
         customerEmail,
         customerPhone,

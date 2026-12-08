@@ -1,12 +1,12 @@
 /**
- * Compresses an uploaded image File into a clean JPEG data URL using HTML Canvas
- * so high-resolution phone photos fit cleanly in localStorage (demo) and prepare fast uploads.
+ * Compresses an uploaded image File into a clean JPEG data URL or Blob using HTML Canvas
+ * so high-resolution phone photos upload fast to Supabase Storage (or fit in localStorage demo).
  */
-export async function compressImageFile(
+export async function compressImageToBlob(
   file: File,
-  maxDim = 1200,
-  quality = 0.82
-): Promise<string> {
+  maxDim = 1400,
+  quality = 0.85
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Nu am putut citi fișierul imagine.'));
@@ -23,15 +23,36 @@ export async function compressImageFile(
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          resolve(reader.result as string);
+          resolve(file);
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+        canvas.toBlob(
+          (blob) => {
+            if (blob) resolve(blob);
+            else resolve(file);
+          },
+          'image/jpeg',
+          quality
+        );
       };
       img.src = reader.result as string;
     };
     reader.readAsDataURL(file);
+  });
+}
+
+export async function compressImageFile(
+  file: File,
+  maxDim = 1200,
+  quality = 0.82
+): Promise<string> {
+  const blob = await compressImageToBlob(file, maxDim, quality);
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Nu am putut converti imaginea.'));
+    reader.onload = () => resolve(reader.result as string);
+    reader.readAsDataURL(blob);
   });
 }
 
