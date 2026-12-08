@@ -1,0 +1,1353 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Copy,
+  Edit3,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  Images,
+  Lock,
+  Package,
+  Plus,
+  RotateCcw,
+  Settings as SettingsIcon,
+  ShieldCheck,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useStore } from '@/lib/StoreContext';
+import { compressImageFile, slugify } from '@/lib/imageUtils';
+import {
+  ADMIN_EMAILS,
+  CATEGORY_LABELS,
+  TECHNIQUE_SUGGESTIONS,
+} from '@/lib/seedData';
+import { ModalDialog } from '@/components/ModalDialog';
+import type { Category, Order, OrderStatus, Product } from '@/lib/types';
+
+type AdminTab = 'products' | 'orders' | 'gallery' | 'reviews' | 'settings';
+
+const EMPTY_FORM = {
+  title: '',
+  priceRon: '250',
+  category: 'tshirts' as Category,
+  size: 'M',
+  measurements: '',
+  material: '100% bumbac upcycled, vopsea textilă rezistentă',
+  careInstructions: 'Spălare manuală la max 30°C pe dos.',
+  description: '',
+  techniques: ['1 of 1'] as string[],
+  images: [] as string[],
+  stock: 1,
+};
+
+export default function AdminPage() {
+  const {
+    currentUser,
+    products,
+    orders,
+    gallery,
+    reviews,
+    settings,
+    signIn,
+    loginAsDemoAdmin,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    toggleProductStock,
+    updateOrderStatus,
+    addGalleryItem,
+    deleteGalleryItem,
+    toggleReviewApproval,
+    deleteReview,
+    updateSettings,
+    resetDemoData,
+    showToast,
+  } = useStore();
+
+  const [tab, setTab] = useState<AdminTab>('products');
+  const [prodSearch, setProdSearch] = useState('');
+
+  // Lock screen login state
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  // Product modal state
+  const [productModalOpen, setProductModalOpen] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+
+  // Gallery upload state
+  const [galImage, setGalImage] = useState('');
+  const [galCaption, setGalCaption] = useState('');
+  const [galTag, setGalTag] = useState('LOOKBOOK');
+  const [galProductSlug, setGalProductSlug] = useState('');
+
+  // Settings form state
+  const [settingsDraft, setSettingsDraft] = useState(settings);
+
+  const isAdmin = currentUser?.role === 'admin';
+
+  const stats = useMemo(() => {
+    const available = products.filter((p) => p.stock > 0).length;
+    const sold = products.filter((p) => p.stock <= 0).length;
+    const revenue = orders.reduce((s, o) => s + o.totalRon, 0);
+    return { available, sold, ordersCount: orders.length, revenue };
+  }, [products, orders]);
+
+  const filteredProducts = useMemo(() => {
+    const q = prodSearch.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+    );
+  }, [products, prodSearch]);
+
+  if (!isAdmin) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16">
+        <div className="border border-[#262626] bg-[#0c0c0c] p-7">
+          <div className="mb-4 flex items-center gap-2.5 text-[#f2f0eb]">
+            <Lock className="h-5 w-5" aria-hidden="true" />
+            <h1 className="font-mono text-sm font-bold uppercase tracking-widest">
+              Acces Restricționat — Admin CUTTHRD
+            </h1>
+          </div>
+          <p className="text-sm leading-relaxed text-[#9ca3af]">
+            Această zonă este dedicată exclusiv <strong className="text-[#f2f0eb]">Alinei și Mariei</strong> ({ADMIN_EMAILS.join(', ')}) pentru gestionarea produselor, comenzilor și galeriei.
+          </p>
+
+          {currentUser && (
+            <p className="mt-3 border border-[#ef4444]/40 bg-[#ef4444]/10 p-3 font-mono text-xs text-[#fca5a5]">
+              Ești conectat momentan ca {currentUser.email} (cont client). Intră cu un cont de admin mai jos.
+            </p>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setLoginError(null);
+              const res = signIn(loginEmail, loginPassword);
+              if (!res.ok) {
+                setLoginError(res.error);
+              } else if (res.user.role !== 'admin') {
+                setLoginError('Acest cont nu are permisiuni de Admin.');
+              }
+            }}
+            className="mt-5 space-y-4"
+          >
+            <div>
+              <label
+                htmlFor="adm-email"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Email Admin
+              </label>
+              <input
+                id="adm-email"
+                type="email"
+                autoComplete="username"
+                required
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="alina@cutthrd.com"
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="adm-pass"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Parolă
+              </label>
+              <input
+                id="adm-pass"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+            {loginError && (
+              <p role="alert" className="font-mono text-xs text-[#f87171]">
+                {loginError}
+              </p>
+            )}
+            <button
+              type="submit"
+              className="min-h-11 w-full border border-[#f2f0eb] bg-[#f2f0eb] font-mono text-xs font-bold uppercase tracking-widest text-[#080808]"
+            >
+              Intră în Panou Admin
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-[#222222] pt-4">
+            <p className="mb-2.5 font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
+              Testare rapidă locală (Demo):
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => loginAsDemoAdmin('alina')}
+                className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
+              >
+                Intră ca Alina
+              </button>
+              <button
+                type="button"
+                onClick={() => loginAsDemoAdmin('maria')}
+                className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
+              >
+                Intră ca Maria
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const openNewProductModal = () => {
+    setEditingProductId(null);
+    setForm(EMPTY_FORM);
+    setProductModalOpen(true);
+  };
+
+  const openEditProductModal = (p: Product) => {
+    setEditingProductId(p.id);
+    setForm({
+      title: p.title,
+      priceRon: String(p.priceRon),
+      category: p.category,
+      size: p.size,
+      measurements: p.measurements,
+      material: p.material,
+      careInstructions: p.careInstructions,
+      description: p.description,
+      techniques: p.techniques,
+      images: p.images,
+      stock: p.stock,
+    });
+    setProductModalOpen(true);
+  };
+
+  const handleProductPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    setUploadingPhotos(true);
+    try {
+      const compressed = await Promise.all(
+        files.map((file) => compressImageFile(file, 1200, 0.82))
+      );
+      setForm((prev) => ({
+        ...prev,
+        images: [...prev.images, ...compressed],
+      }));
+    } catch {
+      showToast('Eroare la procesarea imaginii.');
+    } finally {
+      setUploadingPhotos(false);
+      e.target.value = '';
+    }
+  };
+
+  const toggleTechnique = (tech: string) => {
+    setForm((prev) => ({
+      ...prev,
+      techniques: prev.techniques.includes(tech)
+        ? prev.techniques.filter((t) => t !== tech)
+        : [...prev.techniques, tech],
+    }));
+  };
+
+  const handleSaveProduct = (e: React.FormEvent) => {
+    e.preventDefault();
+    const price = Number(form.priceRon);
+    if (!form.title.trim() || Number.isNaN(price) || price <= 0) {
+      showToast('Completează numele și un preț valid în RON.');
+      return;
+    }
+    const finalImages =
+      form.images.length > 0 ? form.images : ['/images/cutthrd-logo.png'];
+
+    if (editingProductId) {
+      updateProduct(editingProductId, {
+        title: form.title.trim(),
+        priceRon: price,
+        category: form.category,
+        size: form.size.trim(),
+        measurements: form.measurements.trim(),
+        material: form.material.trim(),
+        careInstructions: form.careInstructions.trim(),
+        description: form.description.trim(),
+        techniques: form.techniques,
+        images: finalImages,
+        stock: form.stock,
+      });
+      showToast(`Produs actualizat: ${form.title}`);
+    } else {
+      const baseSlug = slugify(form.title) || `piece-${Date.now()}`;
+      const uniqueSlug = products.some((p) => p.slug === baseSlug)
+        ? `${baseSlug}-${Date.now().toString().slice(-4)}`
+        : baseSlug;
+
+      addProduct({
+        slug: uniqueSlug,
+        title: form.title.trim(),
+        priceRon: price,
+        category: form.category,
+        size: form.size.trim() || 'One Size',
+        measurements: form.measurements.trim() || 'Măsurători la cerere',
+        material: form.material.trim(),
+        careInstructions: form.careInstructions.trim(),
+        description:
+          form.description.trim() ||
+          'Piesă unicat 1 of 1 realizată manual în atelierul CUTTHRD.',
+        techniques: form.techniques.length > 0 ? form.techniques : ['1 of 1'],
+        images: finalImages,
+        stock: form.stock,
+        isUnique: true,
+        featured: true,
+      });
+      showToast(`Piesă adăugată pe site: ${form.title}`);
+    }
+    setProductModalOpen(false);
+  };
+
+  const handleCopyAwbData = async (o: Order) => {
+    const destLine =
+      o.deliveryMethod === 'courier_door'
+        ? `Curier la ușă (RO): ${o.deliveryAddress ?? ''}, ${o.deliveryCity ?? ''}, Jud. ${o.deliveryCounty ?? ''}${o.deliveryPostalCode ? `, CP ${o.deliveryPostalCode}` : ''}`
+        : `Sameday Easybox: ${o.easyboxName ?? ''} (${o.easyboxCity ?? ''}) - ${o.easyboxAddress ?? ''}`;
+
+    const text = `Comandă ${o.orderNumber}\nDestinatar: ${o.customerName}\nTelefon: ${o.customerPhone}\nEmail: ${o.userEmail}\n${destLine}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Datele pentru Ecolet / Sameday AWB au fost copiate!');
+    } catch {
+      showToast('Nu s-a putut copia automat în clipboard.');
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      {/* Header */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#262626] pb-6">
+        <div>
+          <div className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-[#9ca3af]">
+            <ShieldCheck className="h-4 w-4 text-[#f2f0eb]" aria-hidden="true" />
+            <span>PANOU ADMINISTRARE • CONECTAT CA {currentUser.name}</span>
+          </div>
+          <h1 className="mt-1 font-display text-3xl font-extrabold uppercase text-[#f2f0eb]">
+            CUTTHRD Studio Admin
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={openNewProductModal}
+          className="inline-flex min-h-12 items-center gap-2 border border-[#f2f0eb] bg-[#f2f0eb] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-[#080808] hover:bg-transparent hover:text-[#f2f0eb]"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Adaugă produs nou
+        </button>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="border border-[#262626] bg-[#0c0c0c] p-4">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
+            Disponibile (1/1)
+          </span>
+          <p className="mt-1 font-mono text-2xl font-bold text-[#f2f0eb]">
+            {stats.available}
+          </p>
+        </div>
+        <div className="border border-[#262626] bg-[#0c0c0c] p-4">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
+            Vândute / Arhivă
+          </span>
+          <p className="mt-1 font-mono text-2xl font-bold text-[#f2f0eb]">
+            {stats.sold}
+          </p>
+        </div>
+        <div className="border border-[#262626] bg-[#0c0c0c] p-4">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
+            Comenzi
+          </span>
+          <p className="mt-1 font-mono text-2xl font-bold text-[#f2f0eb]">
+            {stats.ordersCount}
+          </p>
+        </div>
+        <div className="border border-[#262626] bg-[#0c0c0c] p-4">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
+            Venit total
+          </span>
+          <p className="mt-1 font-mono text-2xl font-bold text-[#f2f0eb]">
+            {stats.revenue} RON
+          </p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="mb-6 flex flex-wrap gap-2 border-b border-[#262626] pb-4">
+        {[
+          { id: 'products', label: `Produse (${products.length})`, icon: Package },
+          { id: 'orders', label: `Comenzi (${orders.length})`, icon: Copy },
+          { id: 'gallery', label: `Galerie (${gallery.length})`, icon: ImagePlus },
+          { id: 'reviews', label: `Reviews (${reviews.length})`, icon: Star },
+          { id: 'settings', label: 'Setări Magazin', icon: SettingsIcon },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                setTab(t.id as AdminTab);
+                if (t.id === 'settings') setSettingsDraft(settings);
+              }}
+              className={`inline-flex min-h-10 items-center gap-2 border px-4 font-mono text-xs uppercase tracking-wider ${
+                active
+                  ? 'border-[#f2f0eb] bg-[#f2f0eb] font-bold text-[#080808]'
+                  : 'border-[#2c2c2c] bg-[#0f0f0f] text-[#d1d5db] hover:border-[#737373]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: PRODUCTS */}
+      {tab === 'products' && (
+        <div>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <input
+              type="search"
+              value={prodSearch}
+              onChange={(e) => setProdSearch(e.target.value)}
+              placeholder="Caută în produsele tale..."
+              aria-label="Caută în produse"
+              className="min-h-11 w-full border border-[#303030] bg-[#101010] px-3.5 text-sm text-[#f2f0eb] sm:max-w-xs"
+            />
+            <p className="font-mono text-xs text-[#9ca3af]">
+              Click pe status ca să marchezi rapid Sold Out / Disponibil.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {filteredProducts.map((p) => (
+              <div
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-4 border border-[#262626] bg-[#0c0c0c] p-3.5"
+              >
+                <div className="flex items-center gap-3.5">
+                  <img
+                    src={p.images[0] ?? '/images/cutthrd-logo.png'}
+                    alt={p.title}
+                    className="h-16 w-14 shrink-0 border border-[#262626] object-cover"
+                  />
+                  <div>
+                    <Link
+                      href={`/product/${p.slug}`}
+                      className="font-sans text-sm font-bold uppercase text-[#f2f0eb] hover:underline"
+                    >
+                      {p.title}
+                    </Link>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-xs text-[#9ca3af]">
+                      <span>
+                        {CATEGORY_LABELS[p.category]} • {p.size} •{' '}
+                        <strong className="text-[#f2f0eb]">{p.priceRon} RON</strong>
+                      </span>
+                      <span className="inline-flex items-center gap-1 border border-[#2c2c2c] bg-[#141414] px-1.5 py-0.5 text-[10px] uppercase text-[#d1d5db]">
+                        <Images className="h-3 w-3" aria-hidden="true" />
+                        {p.images.length} {p.images.length === 1 ? 'poză' : 'poze'}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleProductStock(p.id)}
+                    className={`min-h-9 border px-3 font-mono text-[11px] font-bold uppercase tracking-wider ${
+                      p.stock > 0
+                        ? 'border-emerald-500/50 bg-emerald-950/40 text-emerald-300'
+                        : 'border-[#ef4444]/50 bg-[#ef4444]/10 text-[#fca5a5]'
+                    }`}
+                  >
+                    {p.stock > 0 ? 'Disponibil (1/1)' : 'Sold Out'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openEditProductModal(p)}
+                    aria-label={`Editează ${p.title}`}
+                    className="inline-flex min-h-9 items-center gap-1.5 border border-[#333333] bg-[#141414] px-3 font-mono text-[11px] uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Editează
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`Ștergi definitiv „${p.title}”?`)) {
+                        deleteProduct(p.id);
+                        showToast('Produs șters.');
+                      }
+                    }}
+                    aria-label={`Șterge ${p.title}`}
+                    className="inline-flex min-h-9 items-center gap-1 border border-[#333333] bg-[#141414] px-2.5 font-mono text-[11px] uppercase text-[#f87171] hover:border-[#ef4444]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: ORDERS */}
+      {tab === 'orders' && (
+        <div className="space-y-4">
+          {orders.length === 0 ? (
+            <div className="border border-[#262626] bg-[#0c0c0c] p-12 text-center font-mono text-xs uppercase tracking-widest text-[#9ca3af]">
+              Încă nu au fost plasate comenzi. Fă o comandă de test din Checkout pentru a vedea fluxul complet!
+            </div>
+          ) : (
+            orders.map((o) => (
+              <article
+                key={o.id}
+                className="border border-[#262626] bg-[#0c0c0c] p-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#222222] pb-3">
+                  <div>
+                    <span className="font-mono text-sm font-bold text-[#f2f0eb]">
+                      {o.orderNumber}
+                    </span>
+                    <span className="ml-3 font-mono text-xs text-[#9ca3af]">
+                      {new Date(o.createdAt).toLocaleString('ro-RO')}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor={`status-${o.id}`} className="sr-only">
+                      Status comandă
+                    </label>
+                    <select
+                      id={`status-${o.id}`}
+                      value={o.status}
+                      onChange={(e) => {
+                        updateOrderStatus(o.id, e.target.value as OrderStatus);
+                        showToast('Status comandă actualizat.');
+                      }}
+                      className="min-h-9 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb]"
+                    >
+                      <option value="paid">Plătită online</option>
+                      <option value="preparing">În pregătire</option>
+                      <option value="shipped_easybox">Predată la curier / Easybox</option>
+                      <option value="delivered">Livrată</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyAwbData(o)}
+                      className="inline-flex min-h-9 items-center gap-1.5 border border-[#f2f0eb] px-3 font-mono text-[11px] font-bold uppercase text-[#f2f0eb] hover:bg-[#f2f0eb] hover:text-[#080808]"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copiază pt AWB
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    {o.items.map((item) => (
+                      <div key={item.productId} className="flex items-center gap-3">
+                        <img
+                          src={item.image}
+                          alt={item.title}
+                          className="h-12 w-10 border border-[#262626] object-cover"
+                        />
+                        <div className="text-xs">
+                          <p className="font-bold uppercase text-[#f2f0eb]">{item.title}</p>
+                          <p className="font-mono text-[#9ca3af]">
+                            {item.size} • {item.priceRon} RON
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="font-mono text-xs text-[#d1d5db]">
+                    <p>
+                      <strong className="text-[#f2f0eb]">Client:</strong> {o.customerName} ({o.customerPhone})
+                    </p>
+                    <p className="mt-1">
+                      <strong className="text-[#f2f0eb]">Email:</strong> {o.userEmail}
+                    </p>
+                    {o.deliveryMethod === 'courier_door' ? (
+                      <p className="mt-1">
+                        <strong className="text-[#f2f0eb]">Curier la ușă (RO):</strong>{' '}
+                        {o.deliveryAddress}, {o.deliveryCity}, Jud. {o.deliveryCounty}
+                        {o.deliveryPostalCode ? ` (${o.deliveryPostalCode})` : ''}
+                      </p>
+                    ) : (
+                      <p className="mt-1">
+                        <strong className="text-[#f2f0eb]">Sameday Easybox:</strong>{' '}
+                        {o.easyboxName} ({o.easyboxCity}) — {o.easyboxAddress}
+                      </p>
+                    )}
+                    <p className="mt-2 font-bold text-[#f2f0eb]">
+                      Total încasat: {o.totalRon} RON (Transport: {o.shippingRon} RON)
+                    </p>
+                  </div>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: GALLERY */}
+      {tab === 'gallery' && (
+        <div className="grid gap-8 lg:grid-cols-12">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!galImage || !galCaption.trim()) {
+                showToast('Încarcă o poză și scrie o descriere.');
+                return;
+              }
+              addGalleryItem({
+                image: galImage,
+                caption: galCaption.trim(),
+                tag: galTag.trim().toUpperCase() || 'LOOKBOOK',
+                productSlug: galProductSlug || undefined,
+              });
+              setGalImage('');
+              setGalCaption('');
+              setGalProductSlug('');
+              showToast('Fotografie adăugată în Galerie!');
+            }}
+            className="space-y-4 border border-[#262626] bg-[#0c0c0c] p-5 lg:col-span-5"
+          >
+            <h2 className="font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
+              Încarcă poză nouă în Galerie / Lookbook
+            </h2>
+
+            <div>
+              <label
+                htmlFor="gal-file"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Selectează poză (telefon / laptop)
+              </label>
+              <input
+                id="gal-file"
+                type="file"
+                accept="image/*"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const dataUrl = await compressImageFile(file, 1200, 0.82);
+                  setGalImage(dataUrl);
+                }}
+                className="w-full text-xs text-[#9ca3af]"
+              />
+              {galImage && (
+                <img
+                  src={galImage}
+                  alt="Previzualizare galerie"
+                  className="mt-3 h-40 w-full border border-[#333333] object-cover"
+                />
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="gal-tag"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Etichetă (ex: LOOKBOOK, STUDIO, EDITORIAL)
+              </label>
+              <input
+                id="gal-tag"
+                type="text"
+                value={galTag}
+                onChange={(e) => setGalTag(e.target.value)}
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="gal-caption"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Text / Caption
+              </label>
+              <textarea
+                id="gal-caption"
+                rows={2}
+                required
+                value={galCaption}
+                onChange={(e) => setGalCaption(e.target.value)}
+                placeholder="ex. Backstage shoot — reworked hoodie"
+                className="w-full border border-[#303030] bg-[#080808] p-3 text-[#f2f0eb]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="gal-prod"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Leagă de un produs (opțional)
+              </label>
+              <select
+                id="gal-prod"
+                value={galProductSlug}
+                onChange={(e) => setGalProductSlug(e.target.value)}
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-sm text-[#f2f0eb]"
+              >
+                <option value="">Fără legătură directă</option>
+                {products.map((p) => (
+                  <option key={p.id} value={p.slug}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              className="min-h-11 w-full border border-[#f2f0eb] bg-[#f2f0eb] font-mono text-xs font-bold uppercase tracking-widest text-[#080808]"
+            >
+              Adaugă în Galerie
+            </button>
+          </form>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-7">
+            {gallery.map((g) => (
+              <div
+                key={g.id}
+                className="relative border border-[#262626] bg-[#0c0c0c]"
+              >
+                <img
+                  src={g.image}
+                  alt={g.caption}
+                  className="aspect-[4/5] w-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteGalleryItem(g.id);
+                    showToast('Poză ștearsă din galerie.');
+                  }}
+                  aria-label={`Șterge ${g.caption}`}
+                  className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center border border-[#404040] bg-[#080808]/90 text-[#f87171]"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <div className="p-2.5">
+                  <span className="font-mono text-[10px] uppercase text-[#9ca3af]">
+                    {g.tag}
+                  </span>
+                  <p className="mt-1 line-clamp-2 text-xs text-[#e5e7eb]">
+                    {g.caption}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: REVIEWS */}
+      {tab === 'reviews' && (
+        <div className="space-y-3">
+          {reviews.map((r) => {
+            const prod = products.find((p) => p.id === r.productId);
+            return (
+              <div
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-4 border border-[#262626] bg-[#0c0c0c] p-4"
+              >
+                <div className="max-w-2xl">
+                  <p className="font-mono text-xs uppercase text-[#f2f0eb]">
+                    {r.authorName} • {r.rating}/5 ★ •{' '}
+                    <span className="text-[#9ca3af]">
+                      {prod?.title ?? 'Produs șters'}
+                    </span>
+                  </p>
+                  <p className="mt-1.5 text-sm text-[#d1d5db]">{r.comment}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleReviewApproval(r.id)}
+                    className={`inline-flex min-h-9 items-center gap-1.5 border px-3 font-mono text-[11px] uppercase ${
+                      r.approved
+                        ? 'border-emerald-500/50 bg-emerald-950/30 text-emerald-300'
+                        : 'border-amber-500/50 bg-amber-950/30 text-amber-300'
+                    }`}
+                  >
+                    {r.approved ? (
+                      <>
+                        <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Aprobat
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Ascuns
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteReview(r.id)}
+                    aria-label="Șterge recenzia"
+                    className="flex h-9 w-9 items-center justify-center border border-[#333333] text-[#f87171]"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* TAB 5: SETTINGS */}
+      {tab === 'settings' && (
+        <div className="max-w-2xl border border-[#262626] bg-[#0c0c0c] p-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateSettings(settingsDraft);
+              showToast('Setările magazinului au fost salvate!');
+            }}
+            className="space-y-4"
+          >
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="set-ship"
+                  className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+                >
+                  Taxă Easybox (RON)
+                </label>
+                <input
+                  id="set-ship"
+                  type="number"
+                  min={0}
+                  value={settingsDraft.shippingFeeRon}
+                  onChange={(e) =>
+                    setSettingsDraft((s) => ({
+                      ...s,
+                      shippingFeeRon: Number(e.target.value),
+                    }))
+                  }
+                  className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="set-courier"
+                  className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+                >
+                  Taxă curier la ușă (RON)
+                </label>
+                <input
+                  id="set-courier"
+                  type="number"
+                  min={0}
+                  value={settingsDraft.courierFeeRon}
+                  onChange={(e) =>
+                    setSettingsDraft((s) => ({
+                      ...s,
+                      courierFeeRon: Number(e.target.value),
+                    }))
+                  }
+                  className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="set-free"
+                  className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+                >
+                  Transport gratuit peste (RON)
+                </label>
+                <input
+                  id="set-free"
+                  type="number"
+                  min={0}
+                  value={settingsDraft.freeShippingThresholdRon}
+                  onChange={(e) =>
+                    setSettingsDraft((s) => ({
+                      ...s,
+                      freeShippingThresholdRon: Number(e.target.value),
+                    }))
+                  }
+                  className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="set-marquee"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Bandă anunț sus (Marquee)
+              </label>
+              <input
+                id="set-marquee"
+                type="text"
+                value={settingsDraft.announcementText}
+                onChange={(e) =>
+                  setSettingsDraft((s) => ({
+                    ...s,
+                    announcementText: e.target.value,
+                  }))
+                }
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="set-ig"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Link Instagram
+              </label>
+              <input
+                id="set-ig"
+                type="url"
+                value={settingsDraft.instagramUrl}
+                onChange={(e) =>
+                  setSettingsDraft((s) => ({ ...s, instagramUrl: e.target.value }))
+                }
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="set-tt"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Link TikTok
+              </label>
+              <input
+                id="set-tt"
+                type="url"
+                value={settingsDraft.tiktokUrl}
+                onChange={(e) =>
+                  setSettingsDraft((s) => ({ ...s, tiktokUrl: e.target.value }))
+                }
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="set-email"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Email contact (opțional — lasă gol dacă nu folosiți email)
+              </label>
+              <input
+                id="set-email"
+                type="email"
+                value={settingsDraft.contactEmail}
+                placeholder="Opțional (dacă e gol, nu apare pe site)"
+                onChange={(e) =>
+                  setSettingsDraft((s) => ({ ...s, contactEmail: e.target.value }))
+                }
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb] placeholder:text-[#525252]"
+              />
+            </div>
+
+            <label className="flex items-center gap-2.5 pt-2 text-sm text-[#d1d5db]">
+              <input
+                type="checkbox"
+                checked={settingsDraft.requireReviewApproval}
+                onChange={(e) =>
+                  setSettingsDraft((s) => ({
+                    ...s,
+                    requireReviewApproval: e.target.checked,
+                  }))
+                }
+                className="h-4 w-4"
+              />
+              <span>Recenziile noi necesită aprobare din Admin înainte de afișare</span>
+            </label>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+              <button
+                type="submit"
+                className="inline-flex min-h-11 items-center gap-2 border border-[#f2f0eb] bg-[#f2f0eb] px-5 font-mono text-xs font-bold uppercase tracking-widest text-[#080808]"
+              >
+                <Check className="h-4 w-4" aria-hidden="true" />
+                Salvează setările
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Resetezi toate produsele și comenzile demo la starea inițială?')) {
+                    resetDemoData();
+                  }
+                }}
+                className="inline-flex min-h-11 items-center gap-2 border border-[#333333] px-4 font-mono text-xs uppercase text-[#9ca3af] hover:border-[#f87171] hover:text-[#f87171]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Resetează demo
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ADD / EDIT PRODUCT MODAL */}
+      <ModalDialog
+        open={productModalOpen}
+        onClose={() => setProductModalOpen(false)}
+        labelledBy="prod-modal-title"
+        variant="center"
+        className="w-[min(96vw,42rem)]"
+      >
+        <div className="flex items-center justify-between border-b border-[#262626] px-6 py-4">
+          <h1
+            id="prod-modal-title"
+            className="font-mono text-sm font-bold uppercase tracking-widest text-[#f2f0eb]"
+          >
+            {editingProductId ? 'Editează piesa' : 'Adaugă piesă nouă (1 of 1)'}
+          </h1>
+          <button
+            type="button"
+            onClick={() => setProductModalOpen(false)}
+            aria-label="Închide formularul de produs"
+            className="flex h-9 w-9 items-center justify-center border border-[#262626] text-[#f2f0eb]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSaveProduct} className="max-h-[78dvh] space-y-4 overflow-y-auto p-6">
+          {/* Photos */}
+          <div>
+            <label
+              htmlFor="p-photos"
+              className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+            >
+              Poze produs (poți selecta mai multe odată din telefon)
+            </label>
+            <input
+              id="p-photos"
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleProductPhotoUpload}
+              className="w-full text-xs text-[#9ca3af]"
+            />
+            {uploadingPhotos && (
+              <p className="mt-1 font-mono text-xs text-[#9ca3af]">Se procesează pozele...</p>
+            )}
+            {form.images.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-3">
+                {form.images.map((src, idx) => (
+                  <div key={idx} className="relative flex flex-col border border-[#333333] bg-[#080808]">
+                    <div className="relative h-24 w-20">
+                      <img src={src} alt={`Poză ${idx + 1}`} className="h-full w-full object-cover" />
+                      {idx === 0 && (
+                        <span className="absolute bottom-1 left-1 bg-[#f2f0eb] px-1 py-0.5 font-mono text-[9px] font-bold uppercase text-[#080808]">
+                          COPERTĂ
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={`Șterge poza ${idx + 1}`}
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            images: prev.images.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center bg-[#ef4444] text-white"
+                      >
+                        <X className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                    {form.images.length > 1 && (
+                      <div className="grid grid-cols-2 border-t border-[#262626]">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          aria-label={`Mută poza ${idx + 1} la stânga`}
+                          onClick={() =>
+                            setForm((prev) => {
+                              const next = [...prev.images];
+                              [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                              return { ...prev, images: next };
+                            })
+                          }
+                          className="flex h-6 items-center justify-center text-[#d1d5db] hover:bg-[#1a1a1a] disabled:opacity-30"
+                        >
+                          <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === form.images.length - 1}
+                          aria-label={`Mută poza ${idx + 1} la dreapta`}
+                          onClick={() =>
+                            setForm((prev) => {
+                              const next = [...prev.images];
+                              [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                              return { ...prev, images: next };
+                            })
+                          }
+                          className="flex h-6 items-center justify-center border-l border-[#262626] text-[#d1d5db] hover:bg-[#1a1a1a] disabled:opacity-30"
+                        >
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="p-title"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Denumire produs <span aria-hidden="true">*</span>
+              </label>
+              <input
+                id="p-title"
+                type="text"
+                required
+                value={form.title}
+                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                placeholder="ex. cyber skull hoodie"
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="p-price"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Preț (RON) <span aria-hidden="true">*</span>
+              </label>
+              <input
+                id="p-price"
+                type="number"
+                min={1}
+                required
+                value={form.priceRon}
+                onChange={(e) => setForm((f) => ({ ...f, priceRon: e.target.value }))}
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label
+                htmlFor="p-cat"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Categorie
+              </label>
+              <select
+                id="p-cat"
+                value={form.category}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, category: e.target.value as Category }))
+                }
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-sm text-[#f2f0eb]"
+              >
+                <option value="hoodies">Hoodies</option>
+                <option value="tshirts">T-Shirts & Tops</option>
+                <option value="pants">Pants & Jeans</option>
+                <option value="accessories">Accessories & Caps</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="p-size"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Mărime
+              </label>
+              <input
+                id="p-size"
+                type="text"
+                value={form.size}
+                onChange={(e) => setForm((f) => ({ ...f, size: e.target.value }))}
+                placeholder="ex. S/M, Oversized L"
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="p-stock"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Status stoc
+              </label>
+              <select
+                id="p-stock"
+                value={form.stock > 0 ? '1' : '0'}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, stock: Number(e.target.value) }))
+                }
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-sm text-[#f2f0eb]"
+              >
+                <option value="1">Disponibil (1 of 1)</option>
+                <option value="0">Sold Out (Arhivă)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="p-meas"
+              className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+            >
+              Măsurători exacte (cm)
+            </label>
+            <input
+              id="p-meas"
+              type="text"
+              value={form.measurements}
+              onChange={(e) => setForm((f) => ({ ...f, measurements: e.target.value }))}
+              placeholder="ex. Piept: 58 cm • Lungime: 68 cm"
+              className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+            />
+          </div>
+
+          <div>
+            <span className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]">
+              Tehnici & detalii (apasă pentru selectare)
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {TECHNIQUE_SUGGESTIONS.map((tech) => {
+                const active = form.techniques.includes(tech);
+                return (
+                  <button
+                    key={tech}
+                    type="button"
+                    onClick={() => toggleTechnique(tech)}
+                    className={`border px-2.5 py-1 font-mono text-[11px] uppercase ${
+                      active
+                        ? 'border-[#f2f0eb] bg-[#f2f0eb] font-bold text-[#080808]'
+                        : 'border-[#303030] bg-[#141414] text-[#d1d5db]'
+                    }`}
+                  >
+                    {tech}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="p-desc"
+              className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+            >
+              Descriere piesă
+            </label>
+            <textarea
+              id="p-desc"
+              rows={3}
+              value={form.description}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              placeholder="Descrie povestea piesei, culorile, tăieturile sau cum vine pe corp..."
+              className="w-full border border-[#303030] bg-[#080808] p-3 text-[#f2f0eb]"
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="p-mat"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Material
+              </label>
+              <input
+                id="p-mat"
+                type="text"
+                value={form.material}
+                onChange={(e) => setForm((f) => ({ ...f, material: e.target.value }))}
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="p-care"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Instrucțiuni spălare
+              </label>
+              <input
+                id="p-care"
+                type="text"
+                value={form.careInstructions}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, careInstructions: e.target.value }))
+                }
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 border-t border-[#262626] pt-4">
+            <button
+              type="button"
+              onClick={() => setProductModalOpen(false)}
+              className="min-h-11 border border-[#333333] px-5 font-mono text-xs uppercase text-[#d1d5db]"
+            >
+              Anulează
+            </button>
+            <button
+              type="submit"
+              className="min-h-11 border border-[#f2f0eb] bg-[#f2f0eb] px-6 font-mono text-xs font-bold uppercase tracking-widest text-[#080808]"
+            >
+              {editingProductId ? 'Salvează modificările' : 'Publică pe site'}
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
+    </div>
+  );
+}

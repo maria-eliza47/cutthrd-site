@@ -1,0 +1,343 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-syne), sans-serif;
+  --font-sans: var(--font-space-grotesk), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+}
+
+:root {
+  color-scheme: dark;
+  accent-color: #f2f0eb;
+  scrollbar-color: #525252 #080808;
+  --font-syne: 'Syne', sans-serif;
+  --font-space-grotesk: 'Space Grotesk', sans-serif;
+  --font-jetbrains-mono: 'JetBrains Mono', monospace;
+  --bg-base: #080808;
+  --bg-surface: #111111;
+  --bg-elevated: #171717;
+  --border-subtle: #262626;
+  --border-strong: #404040;
+  --text-primary: #f2f0eb;
+  --text-muted: #9ca3af;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+}
+
+body {
+  min-height: 100dvh;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+::selection {
+  background-color: #f2f0eb;
+  color: #080808;
+}
+
+/* Improve text layout & legibility on headings and paragraphs only */
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+/* Native <dialog> modal scroll-chaining prevention & backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(0 0 0 / 0.8);
+  backdrop-filter: blur(4px);
+}
+
+dialog:not([open]) {
+  display: none;
+}
+
+/* Accessible form controls & validation */
+input,
+textarea,
+select,
+button {
+  font: inherit;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+textarea,
+select {
+  font-size: max(1rem, 1em);
+}
+
+input:not([type="range"]):user-invalid,
+textarea:user-invalid,
+select:user-invalid {
+  border-color: #ef4444;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input[type="file"]::file-selector-button {
+  background-color: #171717;
+  color: #f2f0eb;
+  border: 1px solid #404040;
+  padding: 0.5rem 0.9rem;
+  margin-inline-end: 0.75rem;
+  font-family: var(--font-jetbrains-mono), monospace;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background-color: #f2f0eb;
+  color: #080808;
+}
+
+:focus-visible {
+  outline: 2px solid #f2f0eb;
+  outline-offset: 2px;
+}
+
+/* Underground subtle grid texture */
+.bg-cutthrd-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Announcement marquee */
+@keyframes cutthrd-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-cutthrd-marquee {
+  display: flex;
+  width: max-content;
+  animation: cutthrd-marquee 28s linear infinite;
+}
+
+.animate-cutthrd-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-cutthrd-marquee {
+    animation: none;
+  }
+}
+
+/* Hide scrollbars cleanly for horizontal category strip */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================================================
+   Left Navigation & Filters Drawer (native <dialog> + scroll-snap swipe)
+   ============================================================================ */
+.cutthrd-drawer {
+  --drawer-width: min(22rem, 86dvw, 100dvw - 24px);
+  --drawer-backdrop: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+.cutthrd-drawer::backdrop {
+  background: #000000;
+  opacity: calc(var(--drawer-backdrop) * 0.78);
+}
+
+.cutthrd-drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.cutthrd-drawer-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cutthrd-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.cutthrd-drawer-scroller::after {
+  content: '';
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+
+.cutthrd-drawer-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  background: #0b0b0b;
+  color: #f2f0eb;
+  border-right: 1px solid #262626;
+  overflow-y: auto;
+  scroll-snap-align: start;
+}
+
+@supports (animation-timeline: scroll()) {
+  .cutthrd-drawer {
+    timeline-scope: --drawer-fade;
+    animation: fade-cutthrd-drawer-backdrop linear both;
+    animation-timeline: --drawer-fade;
+  }
+
+  .cutthrd-drawer-scroller {
+    scroll-timeline: --drawer-fade x;
+  }
+
+  @property --drawer-backdrop {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @keyframes fade-cutthrd-drawer-backdrop {
+    0% {
+      --drawer-backdrop: 1;
+    }
+    100% {
+      --drawer-backdrop: 0;
+    }
+  }
+}
+
+/* ============================================================================
+   Brand-Consistent Range Slider (.cutthrd-range)
+   ============================================================================ */
+input[type="range"].cutthrd-range {
+  --slider-track-size: 0.375rem;
+  --slider-thumb-size: 1.25rem;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 50%;
+  --slider-track-color: #525252;
+  --slider-fill-color: #f2f0eb;
+  --slider-thumb-color: #f2f0eb;
+  --slider-direction: to right;
+
+  --attr-min: attr(min type(<number>), 0);
+  --attr-max: attr(max type(<number>), 500);
+  --control-value: attr(value type(<number>), 0);
+  --slider-progress: calc(
+    progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+  );
+
+  appearance: none;
+  inline-size: 100%;
+  block-size: 2.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  input[type="range"].cutthrd-range {
+    --slider-progress: calc(
+      (var(--control-value) - var(--attr-min)) /
+      max(1, (var(--attr-max) - var(--attr-min))) * 100%
+    );
+  }
+}
+
+input[type="range"].cutthrd-range:focus-visible {
+  outline: 2px solid var(--slider-fill-color);
+  outline-offset: 4px;
+}
+
+/* WebKit / Blink */
+input[type="range"].cutthrd-range::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: linear-gradient(
+    var(--slider-direction),
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+input[type="range"].cutthrd-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc(
+    (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+  );
+  border: 2px solid #080808;
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+}
+
+/* Firefox (separate rule blocks!) */
+input[type="range"].cutthrd-range::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-color);
+}
+
+input[type="range"].cutthrd-range::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-fill-color);
+}
+
+input[type="range"].cutthrd-range::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 2px solid #080808;
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+}
