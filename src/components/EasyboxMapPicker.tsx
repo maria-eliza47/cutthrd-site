@@ -33,6 +33,15 @@ function distSq(lat1: number, lng1: number, lat2: number, lng2: number): number 
   return dLat * dLat + dLng * dLng;
 }
 
+function normalizeRo(str: string): string {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[șş]/gi, 's')
+    .replace(/[țţ]/gi, 't')
+    .toLowerCase();
+}
+
 export function EasyboxMapPicker({
   selectedLocker,
   onSelectLocker,
@@ -68,15 +77,15 @@ export function EasyboxMapPicker({
     return merged;
   }, [liveLockers, selectedLocker]);
 
-  // Filter & sort list below map by text query + proximity to current map focus
+  // Filter & sort list below map by diacritics-insensitive query + proximity
   const visibleListLockers = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeRo(query.trim());
     const filtered = q
       ? allLockers.filter(
           (l) =>
-            l.name.toLowerCase().includes(q) ||
-            l.city.toLowerCase().includes(q) ||
-            l.address.toLowerCase().includes(q)
+            normalizeRo(l.name).includes(q) ||
+            normalizeRo(l.city).includes(q) ||
+            normalizeRo(l.address).includes(q)
         )
       : allLockers;
 
@@ -102,14 +111,10 @@ export function EasyboxMapPicker({
       scrollWheelZoom: true,
     });
 
-    L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-      {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: 'abcd',
-        maxZoom: 19,
-      }
-    ).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map);
 
     const layer = L.layerGroup().addTo(map);
     mapRef.current = map;
@@ -207,26 +212,65 @@ export function EasyboxMapPicker({
       return;
     }
 
-    setSearching(true);
-    setStatusNote(`Căutăm lockere Easybox lângă „${trimmed}”...`);
+    const qNorm = normalizeRo(trimmed);
+    const localMatches = allLockers.filter(
+      (l) =>
+        normalizeRo(l.city).includes(qNorm) ||
+        normalizeRo(l.name).includes(qNorm) ||
+        normalizeRo(l.address).includes(qNorm)
+    );
 
-    try {
-      const res = await fetch(
-        `/api/easybox-search?q=${encodeURIComponent(trimmed)}`
+    if (localMatches.length > 0) {
+      const firstLocal = localMatches[0];
+      setFocusCoords({ lat: firstLocal.lat, lng: firstLocal.lng });
+      onSelectLocker(firstLocal);
+      mapRef.current?.flyTo([firstLocal.lat, firstLocal.lng], 13, {
+        duration: 0.7,
+      });
+      setShowAreaButton(true);
+      setStatusNote(
+        `Am găsit ${localMatches.length} ${
+          localMatches.length === 1 ? 'locker Easybox' : 'lockere Easybox'
+        } în ${firstLocal.city}.`
       );
+    } else {
+      setStatusNote(`Căutăm lockere Easybox lângă „${trimmed}”...`);
+    }
+
+    setSearching(true);
+    try {
+      const searchUrl =
+        localMatches.length > 0
+          ? `/api/easybox-search?lat=${localMatches[0].lat.toFixed(5)}&lng=${localMatches[0].lng.toFixed(5)}&radius=5500`
+          : `/api/easybox-search?q=${encodeURIComponent(trimmed)}`;
+
+      const res = await fetch(searchUrl);
       const data = (await res.json()) as {
         center?: { lat: number; lng: number; label: string } | null;
         lockers?: EasyboxLocker[];
       };
 
-      if (data.center) {
+      const incoming = data.lockers ?? [];
+
+      if (localMatches.length > 0) {
+        mergeAndFocusLockers(
+          incoming,
+          localMatches[0].lat,
+          localMatches[0].lng,
+          false
+        );
+        if (incoming.length > 0) {
+          setStatusNote(
+            `${localMatches.length + incoming.length} lockere Easybox disponibile în zona ${localMatches[0].city}.`
+          );
+        }
+      } else if (data.center) {
         setFocusCoords({ lat: data.center.lat, lng: data.center.lng });
-        const incoming = data.lockers ?? [];
         const zoom = incoming.length > 0 ? 13 : 12;
         mapRef.current?.flyTo([data.center.lat, data.center.lng], zoom, {
           duration: 0.7,
         });
-        mergeAndFocusLockers(incoming, data.center.lat, data.center.lng, incoming.length > 0);
+        mergeAndFocusLockers(incoming, data.center.lat, data.center.lng, true);
         setShowAreaButton(true);
 
         if (incoming.length > 0) {
@@ -235,33 +279,20 @@ export function EasyboxMapPicker({
           );
         } else {
           setStatusNote(
-            `Hartă centrată pe ${trimmed}. Poți apăsa „Caută în această zonă” sau alege lockerul manual mai jos.`
+            `Hartă centrată pe ${trimmed}. Am selectat cel mai apropiat locker din rețea sau poți introduce manual unul din ${trimmed} mai jos.`
           );
         }
       } else {
-        // Fallback: check local curated list match
-        const localMatch = ROMANIA_EASYBOX_LOCKERS.find(
-          (l) =>
-            l.city.toLowerCase().includes(trimmed.toLowerCase()) ||
-            l.name.toLowerCase().includes(trimmed.toLowerCase()) ||
-            l.address.toLowerCase().includes(trimmed.toLowerCase())
+        setStatusNote(
+          `Nu am găsit zona „${trimmed}”. Încearcă un oraș (ex. Târgu Jiu, Brașov, Cluj) sau introdu lockerul manual.`
         );
-        if (localMatch) {
-          mapRef.current?.flyTo([localMatch.lat, localMatch.lng], 13, {
-            duration: 0.7,
-          });
-          onSelectLocker(localMatch);
-          setStatusNote(`Locker selectat în ${localMatch.city}.`);
-        } else {
-          setStatusNote(
-            `Nu am găsit zona „${trimmed}”. Încearcă un oraș (ex. Brașov, Cluj, Timișoara) sau introdu lockerul manual.`
-          );
-        }
       }
     } catch {
-      setStatusNote(
-        'Harta live nu a răspuns momentan — alege din lista de mai jos sau introdu lockerul manual.'
-      );
+      if (localMatches.length === 0) {
+        setStatusNote(
+          'Harta live nu a răspuns momentan — alege din lista de mai jos sau introdu lockerul manual.'
+        );
+      }
     } finally {
       setSearching(false);
     }

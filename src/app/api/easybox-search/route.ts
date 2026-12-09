@@ -102,11 +102,12 @@ async function fetchOverpassLockers(
 
   const ql = `[out:json][timeout:10];
 (
-  node["amenity"="parcel_locker"]["brand"~"easybox|sameday",i](around:${radius},${lat},${lng});
-  node["amenity"="parcel_locker"]["operator"~"sameday|easybox",i](around:${radius},${lat},${lng});
-  way["amenity"="parcel_locker"]["brand"~"easybox|sameday",i](around:${radius},${lat},${lng});
+  node["amenity"="parcel_locker"](around:${radius},${lat},${lng});
+  way["amenity"="parcel_locker"](around:${radius},${lat},${lng});
 );
-out center 60;`;
+out center 80;`;
+
+  const excludedKeywords = ['fanbox', 'fan courier', 'cargus', 'dpd', 'gls', 'packeta', 'posta'];
 
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
@@ -131,6 +132,11 @@ out center 60;`;
         if (typeof elLat !== 'number' || typeof elLng !== 'number') continue;
 
         const tags = el.tags ?? {};
+        const tagBlob = `${tags.brand ?? ''} ${tags.operator ?? ''} ${tags.name ?? ''} ${tags.description ?? ''}`.toLowerCase();
+        if (excludedKeywords.some((kw) => tagBlob.includes(kw))) {
+          continue;
+        }
+
         const rawName =
           tags.name || tags.description || tags.ref || 'easybox Sameday';
         const name = rawName.toLowerCase().includes('easybox')

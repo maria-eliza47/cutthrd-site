@@ -259,6 +259,10 @@ input[type="file"]::file-selector-button:hover {
   color: #f2f0eb;
 }
 
+.cutthrd-map .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(94%) saturate(25%);
+}
+
 .cutthrd-map .leaflet-control-zoom a {
   background-color: #111111;
   color: #f2f0eb;
