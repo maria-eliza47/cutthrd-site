@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -106,6 +106,9 @@ export default function AdminPage() {
 
   // Settings & Admin team state
   const [settingsDraft, setSettingsDraft] = useState(settings);
+  useEffect(() => {
+    setSettingsDraft(settings);
+  }, [settings]);
   const [newAdminName, setNewAdminName] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [adminTeamError, setAdminTeamError] = useState<string | null>(null);
