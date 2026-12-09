@@ -386,7 +386,7 @@ export default function ProductDetailPage({
                   <p className="flex items-start gap-2">
                     <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[#f2f0eb]" aria-hidden="true" />
                     <span>
-                      Plată strict online cu cardul (Visa, Mastercard, Apple Pay / Google Pay).
+                      Rezervare instant 1-of-1 pe site • Confirmare directă cu Alina pe Instagram (@cutthrd) sau Telefon / WhatsApp.
                     </span>
                   </p>
                 </div>

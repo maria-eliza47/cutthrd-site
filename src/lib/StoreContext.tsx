@@ -24,6 +24,7 @@ import {
 import type {
   Category,
   CategoryFilter,
+  ContactMethod,
   DeliveryMethod,
   GalleryItem,
   Order,
@@ -137,9 +138,11 @@ function mapOrderRow(row: Record<string, unknown>): Order {
   return {
     id: String(row.id),
     orderNumber: String(row.order_number),
-    userEmail: String(row.user_email),
+    userEmail: String(row.user_email ?? ''),
     customerName: String(row.customer_name),
     customerPhone: String(row.customer_phone),
+    contactMethod: row.contact_method === 'phone' ? 'phone' : 'instagram',
+    instagramHandle: row.instagram_handle ? String(row.instagram_handle) : undefined,
     deliveryMethod:
       row.delivery_method === 'courier_door' ? 'courier_door' : 'easybox',
     easyboxCity: row.easybox_city ? String(row.easybox_city) : undefined,
@@ -155,8 +158,8 @@ function mapOrderRow(row: Record<string, unknown>): Order {
     subtotalRon: Number(row.subtotal_ron ?? 0),
     shippingRon: Number(row.shipping_ron ?? 0),
     totalRon: Number(row.total_ron ?? 0),
-    paymentMethod: 'card_online',
-    status: (row.status as OrderStatus) ?? 'paid',
+    paymentMethod: 'direct_confirmation',
+    status: (row.status as OrderStatus) ?? 'pending_confirmation',
     createdAt: String(row.created_at ?? new Date().toISOString()),
   };
 }
@@ -182,6 +185,8 @@ interface PlaceOrderInput {
   customerName: string;
   customerEmail: string;
   customerPhone: string;
+  contactMethod: ContactMethod;
+  instagramHandle?: string;
   deliveryMethod: DeliveryMethod;
   easyboxCity?: string;
   easyboxName?: string;
@@ -213,17 +218,12 @@ interface StoreContextValue {
   setMenuDrawerOpen: (open: boolean) => void;
   selectedCategory: CategoryFilter;
   setSelectedCategory: (cat: CategoryFilter) => void;
-  priceMin: number;
-  setPriceMin: (val: number) => void;
-  priceMax: number;
-  setPriceMax: (val: number) => void;
   onlyAvailable: boolean;
   setOnlyAvailable: (val: boolean) => void;
   sortBy: SortOption;
   setSortBy: (val: SortOption) => void;
   searchTerm: string;
   setSearchTerm: (val: string) => void;
-  maxCatalogPrice: number;
   activeFilterCount: number;
   resetFilters: () => void;
   toastMessage: string | null;
@@ -286,6 +286,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
   const [adminUsers, setAdminUsers] = useState<AdminUserEntry[]>([
     { email: 'blapivus@gmail.com', displayName: 'Maria' },
+    { email: 'calinoiualina9@gmail.com', displayName: 'Alina' },
   ]);
 
   const [cartOpen, setCartOpen] = useState(false);
@@ -294,8 +295,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('all');
-  const [priceMin, setPriceMin] = useState<number>(0);
-  const [priceMax, setPriceMax] = useState<number>(500);
   const [onlyAvailable, setOnlyAvailable] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -534,37 +533,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state, hydrated, supabaseStatus]);
 
-  const maxCatalogPrice = useMemo(() => {
-    const highest = state.products.reduce(
-      (max, p) => Math.max(max, p.priceRon),
-      0
-    );
-    return Math.max(500, Math.ceil(highest / 50) * 50);
-  }, [state.products]);
-
-  useEffect(() => {
-    setPriceMax((prev) =>
-      prev === 500 && maxCatalogPrice > 500 ? maxCatalogPrice : prev
-    );
-  }, [maxCatalogPrice]);
-
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (selectedCategory !== 'all') count += 1;
-    if (priceMin > 0 || priceMax < maxCatalogPrice) count += 1;
     if (onlyAvailable) count += 1;
     if (sortBy !== 'newest') count += 1;
     return count;
-  }, [selectedCategory, priceMin, priceMax, maxCatalogPrice, onlyAvailable, sortBy]);
+  }, [selectedCategory, onlyAvailable, sortBy]);
 
   const resetFilters = useCallback(() => {
     setSelectedCategory('all');
-    setPriceMin(0);
-    setPriceMax(maxCatalogPrice);
     setOnlyAvailable(false);
     setSortBy('newest');
     setSearchTerm('');
-  }, [maxCatalogPrice]);
+  }, []);
 
   const uploadImage = useCallback(
     async (file: File, folder: 'products' | 'gallery') => {
@@ -910,6 +892,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           p_delivery_address: input.deliveryAddress ?? null,
           p_delivery_postal_code: input.deliveryPostalCode ?? null,
           p_product_ids: itemsInCart.map((i) => i.id),
+          p_contact_method: input.contactMethod,
+          p_instagram_handle: input.instagramHandle ?? null,
         });
 
         if (error || !data) {
@@ -957,6 +941,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         userEmail: input.customerEmail.trim().toLowerCase(),
         customerName: input.customerName.trim(),
         customerPhone: input.customerPhone.trim(),
+        contactMethod: input.contactMethod,
+        instagramHandle: input.instagramHandle?.trim() || undefined,
         deliveryMethod: input.deliveryMethod,
         easyboxCity: input.easyboxCity?.trim(),
         easyboxName: input.easyboxName?.trim(),
@@ -976,8 +962,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         subtotalRon,
         shippingRon,
         totalRon,
-        paymentMethod: 'card_online',
-        status: 'paid',
+        paymentMethod: 'direct_confirmation',
+        status: 'pending_confirmation',
         createdAt: new Date().toISOString(),
       };
 
@@ -1178,7 +1164,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const loginAsDemoAdmin = useCallback(
     (who: 'alina' | 'maria') => {
-      const targetEmail = who === 'alina' ? 'alina@cutthrd.com' : 'maria@cutthrd.com';
+      const targetEmail =
+        who === 'alina' ? 'calinoiualina9@gmail.com' : 'maria@cutthrd.com';
       const acc = state.accounts.find((a) => a.email === targetEmail) ?? DEFAULT_ACCOUNTS[0];
       const user: User = {
         id: acc.id,
@@ -1274,17 +1261,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setMenuDrawerOpen,
         selectedCategory,
         setSelectedCategory,
-        priceMin,
-        setPriceMin,
-        priceMax,
-        setPriceMax,
         onlyAvailable,
         setOnlyAvailable,
         sortBy,
         setSortBy,
         searchTerm,
         setSearchTerm,
-        maxCatalogPrice,
         activeFilterCount,
         resetFilters,
         toastMessage,

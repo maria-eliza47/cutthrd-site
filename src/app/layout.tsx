@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { StoreProvider } from '@/lib/StoreContext';
 import { Navbar } from '@/components/Navbar';
@@ -7,6 +7,11 @@ import { CartDrawer } from '@/components/CartDrawer';
 import { AuthModal } from '@/components/AuthModal';
 import { MenuDrawer } from '@/components/MenuDrawer';
 import { Toast } from '@/components/Toast';
+
+export const viewport: Viewport = {
+  themeColor: '#080808',
+  colorScheme: 'dark',
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://cutthrd.com'),
@@ -20,6 +25,21 @@ export const metadata: Metadata = {
     url: 'https://cutthrd.com',
     siteName: 'CUTTHRD',
     type: 'website',
+    images: [
+      {
+        url: '/images/cutthrd-logo-wide.jpg',
+        width: 1254,
+        height: 1254,
+        alt: 'CUTTHRD® — 1 of 1 Handmade & Reworked Streetwear',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'CUTTHRD® — 1 of 1 Handmade & Reworked Streetwear',
+    description:
+      'Piese vestimentare unicat 1 of 1 — hoodies, tops, jeans & caps realizate manual.',
+    images: ['/images/cutthrd-logo-wide.jpg'],
   },
 };
 

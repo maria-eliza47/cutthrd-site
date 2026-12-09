@@ -8,7 +8,12 @@ import type {
   StoredAccount,
 } from './types';
 
-export const ADMIN_EMAILS = ['blapivus@gmail.com', 'alina@cutthrd.com', 'maria@cutthrd.com'];
+export const ADMIN_EMAILS = [
+  'blapivus@gmail.com',
+  'calinoiualina9@gmail.com',
+  'alina@cutthrd.com',
+  'maria@cutthrd.com',
+];
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   hoodies: 'Hoodies',
@@ -47,7 +52,7 @@ export const DEFAULT_ACCOUNTS: StoredAccount[] = [
   {
     id: 'adm-alina',
     name: 'Alina (Founder CUTTHRD)',
-    email: 'alina@cutthrd.com',
+    email: 'calinoiualina9@gmail.com',
     password: 'cutthrd-admin-alina',
     role: 'admin',
   },

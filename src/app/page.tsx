@@ -33,16 +33,11 @@ function HomeContent() {
     settings,
     selectedCategory,
     setSelectedCategory,
-    priceMin,
-    setPriceMin,
-    priceMax,
-    setPriceMax,
     onlyAvailable,
     setOnlyAvailable,
     sortBy,
     searchTerm,
     setSearchTerm,
-    maxCatalogPrice,
     activeFilterCount,
     resetFilters,
     setMenuDrawerOpen,
@@ -81,7 +76,6 @@ function HomeContent() {
         return false;
       }
       if (onlyAvailable && p.stock <= 0) return false;
-      if (p.priceRon < priceMin || p.priceRon > priceMax) return false;
 
       if (!q) return true;
       return (
@@ -104,13 +98,9 @@ function HomeContent() {
     products,
     selectedCategory,
     onlyAvailable,
-    priceMin,
-    priceMax,
     searchTerm,
     sortBy,
   ]);
-
-  const hasPriceFilter = priceMin > 0 || priceMax < maxCatalogPrice;
 
   return (
     <div>
@@ -190,7 +180,7 @@ function HomeContent() {
               className="inline-flex min-h-10 items-center gap-2 border border-[#333333] bg-[#111111] px-3.5 font-mono text-xs uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Filtre & Preț</span>
+              <span>Filtre</span>
               {activeFilterCount > 0 && (
                 <span className="bg-[#f2f0eb] px-1.5 py-0.5 text-[10px] font-bold text-[#080808]">
                   {activeFilterCount}
@@ -251,24 +241,9 @@ function HomeContent() {
           })}
         </div>
 
-        {/* Active filter chips (price range / availability) */}
-        {(hasPriceFilter || onlyAvailable || searchTerm.trim() !== '') && (
+        {/* Active filter chips (availability / search) */}
+        {(onlyAvailable || searchTerm.trim() !== '') && (
           <div className="mb-5 flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase">
-            {hasPriceFilter && (
-              <button
-                type="button"
-                onClick={() => {
-                  setPriceMin(0);
-                  setPriceMax(maxCatalogPrice);
-                }}
-                className="inline-flex items-center gap-1.5 border border-[#404040] bg-[#141414] px-2.5 py-1 text-[#f2f0eb]"
-              >
-                <span>
-                  Preț: {priceMin}–{priceMax} RON
-                </span>
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            )}
             {onlyAvailable && (
               <button
                 type="button"

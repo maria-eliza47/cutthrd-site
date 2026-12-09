@@ -12,8 +12,11 @@ import {
   EyeOff,
   ImagePlus,
   Images,
+  Instagram,
   Lock,
+  MessageCircle,
   Package,
+  Phone,
   Plus,
   RotateCcw,
   Settings as SettingsIcon,
@@ -240,7 +243,9 @@ export default function AdminPage() {
           {supabaseStatus === 'connected' ? (
             <div className="mt-5 border-t border-[#222222] pt-4 text-center">
               <p className="text-xs text-[#9ca3af]">
-                Prima dată când intri cu <strong className="text-[#f2f0eb]">blapivus@gmail.com</strong>?
+                Prima dată când intri cu{' '}
+                <strong className="text-[#f2f0eb]">blapivus@gmail.com</strong> sau{' '}
+                <strong className="text-[#f2f0eb]">calinoiualina9@gmail.com</strong>?
               </p>
               <button
                 type="button"
@@ -398,13 +403,28 @@ export default function AdminPage() {
     }
   };
 
+  const toWhatsAppUrl = (phone: string) => {
+    const digits = phone.replace(/\D/g, '');
+    const normalized = digits.startsWith('00')
+      ? digits.slice(2)
+      : digits.startsWith('0')
+        ? `4${digits}`
+        : digits;
+    return `https://wa.me/${normalized}`;
+  };
+
   const handleCopyAwbData = async (o: Order) => {
     const destLine =
       o.deliveryMethod === 'courier_door'
         ? `Curier la ușă (RO): ${o.deliveryAddress ?? ''}, ${o.deliveryCity ?? ''}, Jud. ${o.deliveryCounty ?? ''}${o.deliveryPostalCode ? `, CP ${o.deliveryPostalCode}` : ''}`
         : `Sameday Easybox: ${o.easyboxName ?? ''} (${o.easyboxCity ?? ''}) - ${o.easyboxAddress ?? ''}`;
 
-    const text = `Comandă ${o.orderNumber}\nDestinatar: ${o.customerName}\nTelefon: ${o.customerPhone}\nEmail: ${o.userEmail}\n${destLine}`;
+    const contactLine =
+      o.contactMethod === 'instagram' && o.instagramHandle
+        ? `Contact preferat: Instagram ${o.instagramHandle} | Telefon: ${o.customerPhone}`
+        : `Contact preferat: Telefon / WhatsApp ${o.customerPhone}`;
+
+    const text = `Comandă ${o.orderNumber}\nDestinatar: ${o.customerName}\n${contactLine}${o.userEmail ? `\nEmail: ${o.userEmail}` : ''}\n${destLine}`;
     try {
       await navigator.clipboard.writeText(text);
       showToast('Datele pentru Ecolet / Sameday AWB au fost copiate!');
@@ -632,7 +652,8 @@ export default function AdminPage() {
                       }}
                       className="min-h-9 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb]"
                     >
-                      <option value="paid">Plătită online</option>
+                      <option value="pending_confirmation">În așteptare confirmare</option>
+                      <option value="paid">Confirmată</option>
                       <option value="preparing">În pregătire</option>
                       <option value="shipped_easybox">Predată la curier / Easybox</option>
                       <option value="delivered">Livrată</option>
@@ -667,26 +688,90 @@ export default function AdminPage() {
                     ))}
                   </div>
                   <div className="font-mono text-xs text-[#d1d5db]">
+                    <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                          o.contactMethod === 'instagram'
+                            ? 'border-fuchsia-400/50 bg-fuchsia-950/30 text-fuchsia-200'
+                            : 'border-emerald-400/50 bg-emerald-950/30 text-emerald-200'
+                        }`}
+                      >
+                        {o.contactMethod === 'instagram' ? (
+                          <>
+                            <Instagram className="h-3 w-3" aria-hidden="true" />
+                            CONTACT PREFERAT: INSTAGRAM
+                          </>
+                        ) : (
+                          <>
+                            <Phone className="h-3 w-3" aria-hidden="true" />
+                            CONTACT PREFERAT: TELEFON / WHATSAPP
+                          </>
+                        )}
+                      </span>
+                    </div>
+
                     <p>
-                      <strong className="text-[#f2f0eb]">Client:</strong> {o.customerName} ({o.customerPhone})
+                      <strong className="text-[#f2f0eb]">Client:</strong> {o.customerName}
                     </p>
-                    <p className="mt-1">
-                      <strong className="text-[#f2f0eb]">Email:</strong> {o.userEmail}
-                    </p>
-                    {o.deliveryMethod === 'courier_door' ? (
+                    {o.instagramHandle && (
                       <p className="mt-1">
+                        <strong className="text-[#f2f0eb]">Instagram:</strong>{' '}
+                        {o.instagramHandle}
+                      </p>
+                    )}
+                    <p className="mt-1">
+                      <strong className="text-[#f2f0eb]">Telefon:</strong> {o.customerPhone}
+                    </p>
+                    {o.userEmail && (
+                      <p className="mt-1">
+                        <strong className="text-[#f2f0eb]">Email:</strong> {o.userEmail}
+                      </p>
+                    )}
+
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      {o.instagramHandle && (
+                        <a
+                          href={`https://www.instagram.com/${o.instagramHandle.trim().replace(/^@+/, '')}/`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-8 items-center gap-1.5 border border-[#f2f0eb] bg-[#161616] px-2.5 py-1 text-[11px] font-bold uppercase text-[#f2f0eb] hover:bg-[#f2f0eb] hover:text-[#080808]"
+                        >
+                          <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+                          Deschide IG @{o.instagramHandle.trim().replace(/^@+/, '')}
+                        </a>
+                      )}
+                      <a
+                        href={toWhatsAppUrl(o.customerPhone)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-8 items-center gap-1.5 border border-emerald-500/50 bg-emerald-950/30 px-2.5 py-1 text-[11px] font-bold uppercase text-emerald-200 hover:bg-emerald-400 hover:text-[#080808]"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        WhatsApp
+                      </a>
+                      <a
+                        href={`tel:${o.customerPhone}`}
+                        className="inline-flex min-h-8 items-center gap-1.5 border border-[#333333] bg-[#141414] px-2.5 py-1 text-[11px] uppercase text-[#d1d5db] hover:border-[#f2f0eb]"
+                      >
+                        <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                        Sună
+                      </a>
+                    </div>
+
+                    {o.deliveryMethod === 'courier_door' ? (
+                      <p className="mt-2.5">
                         <strong className="text-[#f2f0eb]">Curier la ușă (RO):</strong>{' '}
                         {o.deliveryAddress}, {o.deliveryCity}, Jud. {o.deliveryCounty}
                         {o.deliveryPostalCode ? ` (${o.deliveryPostalCode})` : ''}
                       </p>
                     ) : (
-                      <p className="mt-1">
+                      <p className="mt-2.5">
                         <strong className="text-[#f2f0eb]">Sameday Easybox:</strong>{' '}
                         {o.easyboxName} ({o.easyboxCity}) — {o.easyboxAddress}
                       </p>
                     )}
                     <p className="mt-2 font-bold text-[#f2f0eb]">
-                      Total încasat: {o.totalRon} RON (Transport: {o.shippingRon} RON)
+                      Total comandă: {o.totalRon} RON (Transport: {o.shippingRon} RON)
                     </p>
                   </div>
                 </div>

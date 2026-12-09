@@ -8,7 +8,8 @@ import { ProductCard } from '@/components/ProductCard';
 import type { OrderStatus } from '@/lib/types';
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
-  paid: 'Plătită online',
+  pending_confirmation: 'Rezervată • Așteaptă confirmarea Alinei',
+  paid: 'Confirmată',
   preparing: 'În pregătire atelier',
   shipped_easybox: 'Predată la curier / Easybox',
   delivered: 'Livrată',
@@ -191,6 +192,11 @@ export default function AccountPage() {
                           {order.easyboxCity}, {order.easyboxAddress}
                         </p>
                       </>
+                    )}
+                    {order.instagramHandle && (
+                      <p className="mt-2 text-[#d1d5db]">
+                        Confirmare IG: <strong className="text-[#f2f0eb]">{order.instagramHandle}</strong>
+                      </p>
                     )}
                     <p className="mt-3 text-sm font-bold text-[#f2f0eb]">
                       Total: {order.totalRon} RON

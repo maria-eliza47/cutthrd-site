@@ -6,21 +6,25 @@ import {
   ArrowLeft,
   Box,
   CheckCircle2,
-  CreditCard,
+  Instagram,
   Lock,
   MapPin,
+  MessageCircle,
+  Phone,
   Search,
   ShoppingBag,
   Truck,
 } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
 import { ROMANIA_COUNTIES, ROMANIA_EASYBOX_LOCKERS } from '@/lib/seedData';
-import type { DeliveryMethod, Order } from '@/lib/types';
+import type { ContactMethod, DeliveryMethod, Order } from '@/lib/types';
 
 export default function CheckoutPage() {
   const { cartProducts, currentUser, settings, placeOrder, showToast } = useStore();
 
+  const [contactMethod, setContactMethod] = useState<ContactMethod>('instagram');
   const [customerName, setCustomerName] = useState(currentUser?.name ?? '');
+  const [instagramHandle, setInstagramHandle] = useState('');
   const [customerEmail, setCustomerEmail] = useState(currentUser?.email ?? '');
   const [customerPhone, setCustomerPhone] = useState('');
 
@@ -114,6 +118,14 @@ export default function CheckoutPage() {
       return;
     }
 
+    const cleanIg = instagramHandle.trim().replace(/^@+/, '');
+    if (contactMethod === 'instagram' && !cleanIg) {
+      setError(
+        'Introdu username-ul tău de Instagram (sau alege varianta Telefon / WhatsApp dacă nu ai Instagram).'
+      );
+      return;
+    }
+
     if (
       deliveryMethod === 'easybox' &&
       useCustomLocker &&
@@ -133,53 +145,13 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          items: cartProducts.map((p) => ({
-            id: p.id,
-            title: p.title,
-            priceRon: p.priceRon,
-          })),
-          shippingFeeRon: shippingFee,
-          deliveryMethod,
-          customerEmail,
-          customerName,
-          easybox: deliveryMethod === 'easybox' ? activeLocker : undefined,
-          doorAddress:
-            deliveryMethod === 'courier_door'
-              ? {
-                  county: deliveryCounty,
-                  city: deliveryCity.trim(),
-                  address: deliveryAddress.trim(),
-                  postalCode: deliveryPostalCode.trim(),
-                }
-              : undefined,
-        }),
-      });
-
-      const data = (await res.json()) as {
-        mode?: 'stripe' | 'demo';
-        url?: string;
-        error?: string;
-      };
-
-      if (!res.ok) {
-        setError(data.error ?? 'Eroare la inițierea plății.');
-        setSubmitting(false);
-        return;
-      }
-
-      if (data.mode === 'stripe' && data.url) {
-        window.location.href = data.url;
-        return;
-      }
-
+      const normalizedIg = cleanIg ? `@${cleanIg}` : undefined;
       const orderRes = await placeOrder({
         customerName,
         customerEmail,
         customerPhone,
+        contactMethod,
+        instagramHandle: normalizedIg,
         deliveryMethod,
         easyboxCity: deliveryMethod === 'easybox' ? activeLocker.city : undefined,
         easyboxName: deliveryMethod === 'easybox' ? activeLocker.name : undefined,
@@ -204,7 +176,7 @@ export default function CheckoutPage() {
       }
 
       setConfirmedOrder(orderRes.order);
-      showToast(`Comandă confirmată: ${orderRes.order.orderNumber}`);
+      showToast(`Piesă rezervată: ${orderRes.order.orderNumber}`);
     } catch {
       setError('A apărut o problemă de conexiune. Încearcă din nou.');
     } finally {
@@ -220,29 +192,64 @@ export default function CheckoutPage() {
             <CheckCircle2 className="h-8 w-8 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-mono text-xs uppercase tracking-widest text-[#9ca3af]">
-                PLATĂ CONFIRMATĂ • PIESE REZERVATE 1 OF 1
+                PIESĂ REZERVATĂ 1 OF 1 • ÎN AȘTEPTARE CONFIRMARE
               </p>
               <h1 className="font-display text-2xl font-extrabold uppercase sm:text-3xl">
-                Comanda {confirmedOrder.orderNumber}
+                Rezervarea {confirmedOrder.orderNumber}
               </h1>
             </div>
           </div>
 
           <p className="mt-4 text-sm leading-relaxed text-[#d1d5db]">
             Mulțumim, <strong className="text-[#f2f0eb]">{confirmedOrder.customerName}</strong>!
-            Piesele tale unicat au fost marcate automat ca{' '}
-            <span className="font-mono text-[#f2f0eb]">SOLD OUT</span> pe site, iar Alina a primit detaliile pentru expediere în România.
+            Piesele tale unicat au fost rezervate și marcate automat ca{' '}
+            <span className="font-mono text-[#f2f0eb]">SOLD OUT</span> pe site.{' '}
+            {confirmedOrder.contactMethod === 'instagram' && confirmedOrder.instagramHandle ? (
+              <>
+                Alina îți va trimite mesaj de confirmare pe Instagram (
+                <strong className="text-[#f2f0eb]">{confirmedOrder.instagramHandle}</strong>) de pe{' '}
+                <strong className="text-[#f2f0eb]">@cutthrd</strong> pentru finalizarea comenzii și expediere.
+              </>
+            ) : (
+              <>
+                Alina te va contacta pe numărul{' '}
+                <strong className="text-[#f2f0eb]">{confirmedOrder.customerPhone}</strong> (WhatsApp / SMS)
+                pentru confirmarea finală și expediere.
+              </>
+            )}
           </p>
 
           <div className="mt-6 space-y-3 border border-[#262626] bg-[#121212] p-4 font-mono text-xs">
-            <div className="flex justify-between">
-              <span className="text-[#9ca3af]">Email confirmare</span>
-              <span className="text-[#f2f0eb]">{confirmedOrder.userEmail}</span>
+            <div className="flex justify-between gap-4">
+              <span className="text-[#9ca3af]">Canal confirmare</span>
+              <span className="text-right text-[#f2f0eb]">
+                {confirmedOrder.contactMethod === 'instagram'
+                  ? 'Instagram DM (@cutthrd)'
+                  : 'Telefon / WhatsApp'}
+              </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#9ca3af]">Telefon curier / PIN</span>
-              <span className="text-[#f2f0eb]">{confirmedOrder.customerPhone}</span>
+            {confirmedOrder.instagramHandle && (
+              <div className="flex justify-between gap-4">
+                <span className="text-[#9ca3af]">Instagram</span>
+                <span className="text-right text-[#f2f0eb]">
+                  {confirmedOrder.instagramHandle}
+                </span>
+              </div>
+            )}
+            <div className="flex justify-between gap-4">
+              <span className="text-[#9ca3af]">Telefon / Curier</span>
+              <span className="text-right text-[#f2f0eb]">
+                {confirmedOrder.customerPhone}
+              </span>
             </div>
+            {confirmedOrder.userEmail && (
+              <div className="flex justify-between gap-4">
+                <span className="text-[#9ca3af]">Email</span>
+                <span className="text-right text-[#f2f0eb]">
+                  {confirmedOrder.userEmail}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between gap-4">
               <span className="text-[#9ca3af]">
                 {confirmedOrder.deliveryMethod === 'courier_door'
@@ -256,17 +263,26 @@ export default function CheckoutPage() {
               </span>
             </div>
             <div className="flex justify-between border-t border-[#262626] pt-2 text-sm font-bold">
-              <span>Total plătit online</span>
+              <span>Total estimat</span>
               <span>{confirmedOrder.totalRon} RON</span>
             </div>
           </div>
 
           <div className="mt-6 flex flex-wrap gap-3">
+            <a
+              href={settings.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center justify-center gap-2 border border-[#f2f0eb] bg-[#f2f0eb] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-[#080808]"
+            >
+              <Instagram className="h-4 w-4" aria-hidden="true" />
+              Vezi @cutthrd pe Instagram
+            </a>
             <Link
               href="/account"
-              className="inline-flex min-h-11 items-center justify-center border border-[#f2f0eb] bg-[#f2f0eb] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-[#080808]"
+              className="inline-flex min-h-11 items-center justify-center border border-[#404040] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb] hover:border-[#f2f0eb]"
             >
-              Vezi comanda în Contul Meu
+              Vezi în Contul Meu
             </Link>
             <Link
               href="/#shop"
@@ -313,7 +329,7 @@ export default function CheckoutPage() {
             Înapoi la shop
           </Link>
           <h1 className="mt-2 font-display text-3xl font-extrabold uppercase text-[#f2f0eb]">
-            Checkout & Livrare România
+            Rezervare & Livrare România
           </h1>
         </div>
         <span className="border border-[#333333] bg-[#111111] px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-[#d1d5db]">
@@ -324,11 +340,69 @@ export default function CheckoutPage() {
       <div className="grid gap-8 lg:grid-cols-12">
         {/* Left: Form */}
         <form onSubmit={handleCheckoutSubmit} className="space-y-8 lg:col-span-7">
-          {/* Step 1: Contact */}
+          {/* Step 1: Contact for Confirmation */}
           <section className="border border-[#262626] bg-[#0c0c0c] p-6">
             <h2 className="mb-4 font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
-              1. Date de contact (pentru curier / PIN Easybox)
+              1. Cum te contactează Alina pentru confirmare?
             </h2>
+
+            <fieldset className="mb-5">
+              <legend className="sr-only">Alege metoda de confirmare</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label
+                  className={`flex cursor-pointer items-start gap-3 border p-4 transition-colors ${
+                    contactMethod === 'instagram'
+                      ? 'border-[#f2f0eb] bg-[#161616]'
+                      : 'border-[#262626] bg-[#080808] hover:border-[#525252]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="contactMethod"
+                    value="instagram"
+                    checked={contactMethod === 'instagram'}
+                    onChange={() => setContactMethod('instagram')}
+                    className="mt-1 h-4 w-4"
+                  />
+                  <div className="flex-1">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-[#f2f0eb]">
+                      <Instagram className="h-4 w-4" aria-hidden="true" />
+                      Instagram DM
+                    </span>
+                    <p className="mt-1 text-xs text-[#9ca3af]">
+                      Îți lași <span className="font-mono text-[#d1d5db]">@username</span>-ul și Alina îți scrie de pe @cutthrd.
+                    </p>
+                  </div>
+                </label>
+
+                <label
+                  className={`flex cursor-pointer items-start gap-3 border p-4 transition-colors ${
+                    contactMethod === 'phone'
+                      ? 'border-[#f2f0eb] bg-[#161616]'
+                      : 'border-[#262626] bg-[#080808] hover:border-[#525252]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="contactMethod"
+                    value="phone"
+                    checked={contactMethod === 'phone'}
+                    onChange={() => setContactMethod('phone')}
+                    className="mt-1 h-4 w-4"
+                  />
+                  <div className="flex-1">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-[#f2f0eb]">
+                      <Phone className="h-4 w-4" aria-hidden="true" />
+                      Telefon / WhatsApp
+                    </span>
+                    <p className="mt-1 text-xs text-[#9ca3af]">
+                      Nu ai Instagram? Lasă numărul tău și îți scriem pe WhatsApp / SMS.
+                    </p>
+                  </div>
+                </label>
+              </div>
+            </fieldset>
+
             <div className="space-y-4">
               <div>
                 <label
@@ -351,34 +425,44 @@ export default function CheckoutPage() {
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="co-email"
-                  className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-[#d1d5db]"
-                >
-                  Email <span aria-hidden="true">*</span>
-                </label>
-                <input
-                  id="co-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  spellCheck={false}
-                  enterKeyHint="next"
-                  required
-                  value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="nume@exemplu.ro"
-                  className="min-h-12 w-full border border-[#303030] bg-[#080808] px-3.5 text-[#f2f0eb]"
-                />
-              </div>
+              {contactMethod === 'instagram' && (
+                <div>
+                  <label
+                    htmlFor="co-instagram"
+                    className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-[#d1d5db]"
+                  >
+                    Username Instagram (pentru confirmare) <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="co-instagram"
+                    name="instagram"
+                    type="text"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="next"
+                    required
+                    value={instagramHandle}
+                    onChange={(e) => setInstagramHandle(e.target.value)}
+                    placeholder="@username_tau"
+                    className="min-h-12 w-full border border-[#303030] bg-[#080808] px-3.5 text-[#f2f0eb]"
+                  />
+                  <p className="mt-1 text-xs text-[#9ca3af]">
+                    Verifică să ai mesajele (DM) deschise sau acceptă cererea de mesaj de la{' '}
+                    <strong className="text-[#f2f0eb]">@cutthrd</strong>.
+                  </p>
+                </div>
+              )}
 
               <div>
                 <label
                   htmlFor="co-phone"
                   className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-[#d1d5db]"
                 >
-                  Telefon (SMS curier / PIN Easybox) <span aria-hidden="true">*</span>
+                  {contactMethod === 'phone'
+                    ? 'Telefon WhatsApp / SMS (confirmare & curier)'
+                    : 'Telefon (SMS curier / PIN Easybox)'}{' '}
+                  <span aria-hidden="true">*</span>
                 </label>
                 <input
                   id="co-phone"
@@ -394,6 +478,30 @@ export default function CheckoutPage() {
                   placeholder="07xx xxx xxx"
                   className="min-h-12 w-full border border-[#303030] bg-[#080808] px-3.5 text-[#f2f0eb]"
                 />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="co-email"
+                  className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-[#d1d5db]"
+                >
+                  Email (opțional)
+                </label>
+                <input
+                  id="co-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="nume@exemplu.ro"
+                  className="min-h-12 w-full border border-[#303030] bg-[#080808] px-3.5 text-[#f2f0eb]"
+                />
+                <p className="mt-1 text-xs text-[#9ca3af]">
+                  Opțional — util dacă vrei să urmărești rezervarea în Contul Meu.
+                </p>
               </div>
             </div>
           </section>
@@ -704,19 +812,23 @@ export default function CheckoutPage() {
             )}
           </section>
 
-          {/* Step 3: Payment */}
+          {/* Step 3: Reservation & Confirmation */}
           <section className="border border-[#262626] bg-[#0c0c0c] p-6">
             <h2 className="mb-3 inline-flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
-              <CreditCard className="h-4 w-4" aria-hidden="true" />
-              3. Plată strict online cu cardul
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              3. Rezervare piesă 1-of-1 & confirmare directă
             </h2>
             <div className="border border-[#2b2b2b] bg-[#121212] p-4 text-sm text-[#d1d5db]">
               <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#f2f0eb]">
                 <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Stripe Secure Checkout (Visa • Mastercard • Apple Pay • Google Pay)</span>
+                <span>Rezervare instant pe site • Confirmare direct cu Alina</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[#9ca3af]">
-                Comenzile CUTTHRD se achită exclusiv online cu cardul (fără ramburs), pentru a rezerva instant piesa unicat 1-of-1 în momentul plății.
+                În momentul în care apeși pe butonul de mai jos, piesa unicat este rezervată instant pe numele tău (devine <strong className="text-[#f2f0eb]">SOLD OUT</strong> pe site ca să nu o poată lua altcineva), iar Alina îți scrie pe{' '}
+                {contactMethod === 'instagram'
+                  ? 'Instagram DM (@cutthrd)'
+                  : 'WhatsApp / SMS'}{' '}
+                pentru confirmarea finală și detalii de plată / livrare.
               </p>
             </div>
 
@@ -734,7 +846,9 @@ export default function CheckoutPage() {
               disabled={submitting}
               className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 border border-[#f2f0eb] bg-[#f2f0eb] px-6 py-3 font-mono text-xs font-bold uppercase tracking-widest text-[#080808] transition-colors hover:bg-transparent hover:text-[#f2f0eb] disabled:opacity-60"
             >
-              {submitting ? 'Se procesează...' : `Plătește online — ${total} RON`}
+              {submitting
+                ? 'Se rezervă...'
+                : `Rezervă ${cartProducts.length === 1 ? 'piesa' : 'piesele'} — ${total} RON`}
             </button>
           </section>
         </form>
@@ -785,7 +899,7 @@ export default function CheckoutPage() {
                 <span>{shippingFee === 0 ? 'GRATUIT' : `${shippingFee} RON`}</span>
               </div>
               <div className="flex justify-between border-t border-[#262626] pt-2 text-base font-bold text-[#f2f0eb]">
-                <span>Total de plată</span>
+                <span>Total estimat</span>
                 <span>{total} RON</span>
               </div>
             </div>

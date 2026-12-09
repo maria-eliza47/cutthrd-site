@@ -157,11 +157,11 @@ export function CartDrawer() {
             onClick={() => setCartOpen(false)}
             className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 border border-[#f2f0eb] bg-[#f2f0eb] px-5 py-3 font-mono text-xs font-bold uppercase tracking-widest text-[#080808] transition-colors hover:bg-transparent hover:text-[#f2f0eb]"
           >
-            Continuă spre Checkout
+            Continuă spre Rezervare
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
           <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-wider text-[#737373]">
-            Plată strict online • Easybox ({settings.shippingFeeRon} RON) & Curier la ușă ({settings.courierFeeRon} RON)
+            Rezervare 1-of-1 • Confirmare pe Instagram sau Telefon/WhatsApp
           </p>
         </div>
       )}

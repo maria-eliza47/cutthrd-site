@@ -25,13 +25,6 @@ const DRAWER_CATEGORIES: { id: CategoryFilter; label: string }[] = [
   { id: 'archive', label: 'Archive (Sold Out)' },
 ];
 
-const PRICE_PRESETS = [
-  { label: 'Toate', min: 0, max: 9999 },
-  { label: 'Sub 220 RON', min: 0, max: 220 },
-  { label: '220–320 RON', min: 220, max: 320 },
-  { label: 'Peste 320 RON', min: 320, max: 9999 },
-];
-
 export function MenuDrawer() {
   const router = useRouter();
   const pathname = usePathname();
@@ -43,16 +36,11 @@ export function MenuDrawer() {
     setMenuDrawerOpen,
     selectedCategory,
     setSelectedCategory,
-    priceMin,
-    setPriceMin,
-    priceMax,
-    setPriceMax,
     onlyAvailable,
     setOnlyAvailable,
     sortBy,
     setSortBy,
     searchTerm,
-    maxCatalogPrice,
     resetFilters,
   } = useStore();
 
@@ -204,7 +192,6 @@ export function MenuDrawer() {
         return false;
       }
       if (onlyAvailable && p.stock <= 0) return false;
-      if (p.priceRon < priceMin || p.priceRon > priceMax) return false;
       if (!q) return true;
       return (
         p.title.toLowerCase().includes(q) ||
@@ -212,7 +199,7 @@ export function MenuDrawer() {
         p.techniques.some((t) => t.toLowerCase().includes(q))
       );
     }).length;
-  }, [products, selectedCategory, onlyAvailable, priceMin, priceMax, searchTerm]);
+  }, [products, selectedCategory, onlyAvailable, searchTerm]);
 
   const navigateToShop = () => {
     closeDrawer();
@@ -296,104 +283,17 @@ export function MenuDrawer() {
               </ul>
             </section>
 
-            {/* 2. Price Range & Filters */}
+            {/* 2. Availability & Sort Filters */}
             <section className="border-t border-[#222222] pt-5">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#9ca3af]">
                   <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Filtre & Preț</span>
+                  <span>Filtre & Sortare</span>
                 </h2>
-                <span className="font-mono text-xs font-bold text-[#f2f0eb]">
-                  {priceMin} – {priceMax} RON
-                </span>
-              </div>
-
-              {/* Quick price presets */}
-              <div className="mb-4 grid grid-cols-2 gap-1.5">
-                {PRICE_PRESETS.map((preset) => {
-                  const targetMax = Math.min(preset.max, maxCatalogPrice);
-                  const isActive = priceMin === preset.min && priceMax === targetMax;
-                  return (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => {
-                        setPriceMin(preset.min);
-                        setPriceMax(targetMax);
-                      }}
-                      className={`min-h-9 border px-2 font-mono text-[11px] uppercase tracking-wider ${
-                        isActive
-                          ? 'border-[#f2f0eb] bg-[#f2f0eb] font-bold text-[#080808]'
-                          : 'border-[#262626] bg-[#121212] text-[#d1d5db] hover:border-[#525252]'
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Native Range Sliders */}
-              <div className="space-y-3 border border-[#222222] bg-[#101010] p-3.5">
-                <div>
-                  <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#d1d5db]">
-                    <label htmlFor="drawer-price-min">Preț minim</label>
-                    <span className="font-bold text-[#f2f0eb]">{priceMin} RON</span>
-                  </div>
-                  <input
-                    id="drawer-price-min"
-                    type="range"
-                    min={0}
-                    max={maxCatalogPrice}
-                    step={10}
-                    value={priceMin}
-                    aria-valuetext={`${priceMin} RON`}
-                    style={
-                      {
-                        '--attr-min': 0,
-                        '--attr-max': maxCatalogPrice,
-                        '--control-value': priceMin,
-                      } as React.CSSProperties
-                    }
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setPriceMin(Math.min(val, priceMax));
-                    }}
-                    className="cutthrd-range"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[#d1d5db]">
-                    <label htmlFor="drawer-price-max">Preț maxim</label>
-                    <span className="font-bold text-[#f2f0eb]">{priceMax} RON</span>
-                  </div>
-                  <input
-                    id="drawer-price-max"
-                    type="range"
-                    min={0}
-                    max={maxCatalogPrice}
-                    step={10}
-                    value={priceMax}
-                    aria-valuetext={`${priceMax} RON`}
-                    style={
-                      {
-                        '--attr-min': 0,
-                        '--attr-max': maxCatalogPrice,
-                        '--control-value': priceMax,
-                      } as React.CSSProperties
-                    }
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setPriceMax(Math.max(val, priceMin));
-                    }}
-                    className="cutthrd-range"
-                  />
-                </div>
               </div>
 
               {/* Availability checkbox */}
-              <label className="mt-3.5 flex min-h-11 cursor-pointer items-center gap-3 border border-[#242424] bg-[#111111] px-3.5 py-2 font-mono text-xs uppercase text-[#f2f0eb]">
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 border border-[#242424] bg-[#111111] px-3.5 py-2 font-mono text-xs uppercase text-[#f2f0eb]">
                 <input
                   type="checkbox"
                   checked={onlyAvailable}

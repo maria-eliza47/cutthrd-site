@@ -13,7 +13,8 @@ create table if not exists public.admin_users (
 );
 
 insert into public.admin_users (email, display_name) values
-  ('blapivus@gmail.com', 'Maria')
+  ('blapivus@gmail.com', 'Maria'),
+  ('calinoiualina9@gmail.com', 'Alina')
 on conflict (email) do nothing;
 
 -- Helper function pentru a verifica dacă utilizatorul logat este admin
@@ -66,9 +67,11 @@ create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
   order_number text unique not null,
   user_id uuid references auth.users(id) on delete set null,
-  user_email text not null,
+  user_email text not null default '',
   customer_name text not null,
   customer_phone text not null,
+  contact_method text not null default 'instagram' check (contact_method in ('instagram', 'phone')),
+  instagram_handle text,
   delivery_method text not null default 'easybox' check (delivery_method in ('easybox', 'courier_door')),
   easybox_city text,
   easybox_name text,
@@ -82,9 +85,17 @@ create table if not exists public.orders (
   shipping_ron integer not null,
   total_ron integer not null,
   stripe_session_id text,
-  status text not null default 'paid' check (status in ('paid', 'preparing', 'shipped_easybox', 'delivered')),
+  status text not null default 'pending_confirmation' check (status in ('pending_confirmation', 'paid', 'preparing', 'shipped_easybox', 'delivered')),
   created_at timestamptz not null default now()
 );
+
+alter table public.orders add column if not exists contact_method text not null default 'instagram';
+alter table public.orders add column if not exists instagram_handle text;
+alter table public.orders drop constraint if exists orders_contact_method_check;
+alter table public.orders add constraint orders_contact_method_check check (contact_method in ('instagram', 'phone'));
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check check (status in ('pending_confirmation', 'paid', 'preparing', 'shipped_easybox', 'delivered'));
+alter table public.orders alter column status set default 'pending_confirmation';
 
 -- 5. Recenzii
 create table if not exists public.reviews (
@@ -223,6 +234,10 @@ create policy "Admin delete cutthrd-media" on storage.objects
 -- ATOMIC 1-OF-1 ORDER PLACEMENT RPC
 -- Blochează piesele unicat la nivel de tranzacție ca să nu poată fi cumpărate de 2 ori.
 -- ============================================================================
+drop function if exists public.place_cutthrd_order(
+  text, text, text, text, text, text, text, text, text, text, text, uuid[]
+);
+
 create or replace function public.place_cutthrd_order(
   p_customer_name text,
   p_customer_email text,
@@ -235,7 +250,9 @@ create or replace function public.place_cutthrd_order(
   p_delivery_city text,
   p_delivery_address text,
   p_delivery_postal_code text,
-  p_product_ids uuid[]
+  p_product_ids uuid[],
+  p_contact_method text default 'instagram',
+  p_instagram_handle text default null
 )
 returns public.orders
 language plpgsql
@@ -309,6 +326,8 @@ begin
     user_email,
     customer_name,
     customer_phone,
+    contact_method,
+    instagram_handle,
     delivery_method,
     easybox_city,
     easybox_name,
@@ -326,9 +345,11 @@ begin
   values (
     'CT-' || floor(100000 + random() * 900000)::int::text,
     auth.uid(),
-    lower(trim(p_customer_email)),
+    lower(trim(coalesce(p_customer_email, ''))),
     trim(p_customer_name),
     trim(p_customer_phone),
+    case when p_contact_method = 'phone' then 'phone' else 'instagram' end,
+    nullif(trim(coalesce(p_instagram_handle, '')), ''),
     p_delivery_method,
     nullif(trim(coalesce(p_easybox_city, '')), ''),
     nullif(trim(coalesce(p_easybox_name, '')), ''),
@@ -341,7 +362,7 @@ begin
     v_subtotal,
     v_shipping,
     v_total,
-    'paid'
+    'pending_confirmation'
   )
   returning * into v_order;
 
@@ -350,7 +371,7 @@ end;
 $$;
 
 grant execute on function public.place_cutthrd_order(
-  text, text, text, text, text, text, text, text, text, text, text, uuid[]
+  text, text, text, text, text, text, text, text, text, text, text, uuid[], text, text
 ) to anon, authenticated;
 
 -- ============================================================================

@@ -6,6 +6,8 @@ export type SortOption = 'newest' | 'price-asc' | 'price-desc';
 
 export type DeliveryMethod = 'easybox' | 'courier_door';
 
+export type ContactMethod = 'instagram' | 'phone';
+
 export interface Product {
   id: string;
   slug: string;
@@ -45,7 +47,12 @@ export interface GalleryItem {
   createdAt: string;
 }
 
-export type OrderStatus = 'paid' | 'preparing' | 'shipped_easybox' | 'delivered';
+export type OrderStatus =
+  | 'pending_confirmation'
+  | 'paid'
+  | 'preparing'
+  | 'shipped_easybox'
+  | 'delivered';
 
 export interface OrderItem {
   productId: string;
@@ -62,6 +69,8 @@ export interface Order {
   userEmail: string;
   customerName: string;
   customerPhone: string;
+  contactMethod: ContactMethod;
+  instagramHandle?: string;
   deliveryMethod: DeliveryMethod;
   easyboxCity?: string;
   easyboxName?: string;
@@ -74,7 +83,7 @@ export interface Order {
   subtotalRon: number;
   shippingRon: number;
   totalRon: number;
-  paymentMethod: 'card_online';
+  paymentMethod: 'direct_confirmation' | 'card_online';
   status: OrderStatus;
   createdAt: string;
 }

@@ -15,11 +15,11 @@ const LEGAL_CONTENT: Record<
       },
       {
         heading: '2. Produse Unicat (1 of 1)',
-        body: 'Toate articolele vestimentare CUTTHRD sunt realizate și personalizate manual în exemplar unic (1 of 1). Odată finalizată plata online pentru o piesă, stocul acesteia devine automat 0 (SOLD OUT).',
+        body: 'Toate articolele vestimentare CUTTHRD sunt realizate și personalizate manual în exemplar unic (1 of 1). Odată trimisă o rezervare pe site pentru o piesă, stocul acesteia devine automat 0 (SOLD OUT) pentru a preveni rezervările duble.',
       },
       {
-        heading: '3. Prețuri și Plată Online',
-        body: 'Prețurile sunt exprimate în RON. Plata comenzilor se face exclusiv online cu cardul (Visa, Mastercard, Apple Pay, Google Pay) prin procesatorul securizat Stripe.',
+        heading: '3. Prețuri și Confirmare Comandă',
+        body: 'Prețurile sunt exprimate în RON. După rezervarea piesei pe site, confirmarea finală și detaliile de plată și expediere se stabilesc direct cu Alina prin Instagram DM (@cutthrd) sau pe Telefon / WhatsApp.',
       },
     ],
   },
@@ -47,11 +47,11 @@ const LEGAL_CONTENT: Record<
     sections: [
       {
         heading: '1. Ce date colectăm',
-        body: 'Colectăm strict datele necesare procesării comenzilor și livrării prin curier: nume complet, adresă de email, număr de telefon (necesar pentru codul PIN Sameday Easybox) și punctul Easybox ales.',
+        body: 'Colectăm strict datele necesare confirmării rezervării și livrării prin curier: nume complet, username Instagram (sau număr de telefon / WhatsApp pentru confirmare), număr de telefon pentru curier / cod PIN Sameday Easybox, adresă / punct Easybox și opțional email.',
       },
       {
-        heading: '2. Securitatea plăților',
-        body: 'CUTTHRD nu stochează și nu are acces la datele cardului tău bancar; acestea sunt procesate criptat exclusiv de Stripe.',
+        heading: '2. Securitatea datelor',
+        body: 'Nu solicităm și nu stocăm date de card bancar pe site; confirmarea finală a comenzii se face direct între client și echipa CUTTHRD pe canalul ales (Instagram DM sau WhatsApp/SMS).',
       },
       {
         heading: '3. Drepturile tale',
