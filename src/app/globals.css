@@ -249,3 +249,67 @@ input[type="file"]::file-selector-button:hover {
     }
   }
 }
+
+/* ============================================================================
+   Dark Leaflet Map Theme (.cutthrd-map)
+   ============================================================================ */
+.cutthrd-map .leaflet-container {
+  background: #080808;
+  font-family: var(--font-mono), monospace;
+  color: #f2f0eb;
+}
+
+.cutthrd-map .leaflet-control-zoom a {
+  background-color: #111111;
+  color: #f2f0eb;
+  border-color: #333333;
+  border-radius: 0;
+}
+
+.cutthrd-map .leaflet-control-zoom a:hover {
+  background-color: #f2f0eb;
+  color: #080808;
+}
+
+.cutthrd-map .leaflet-control-attribution {
+  background: rgba(8, 8, 8, 0.78);
+  color: #9ca3af;
+  font-size: 9px;
+}
+
+.cutthrd-map .leaflet-control-attribution a {
+  color: #d1d5db;
+}
+
+.cutthrd-map .leaflet-popup-content-wrapper,
+.cutthrd-map .leaflet-popup-tip {
+  background: #111111;
+  color: #f2f0eb;
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.7);
+}
+
+.cutthrd-map .leaflet-popup-close-button {
+  color: #9ca3af;
+}
+
+.cutthrd-pin {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #d1d5db;
+  border: 2px solid #080808;
+  box-shadow: 0 0 0 1px rgba(242, 240, 235, 0.55);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.cutthrd-pin-selected {
+  width: 20px;
+  height: 20px;
+  background: #f2f0eb;
+  border: 3px solid #080808;
+  box-shadow: 0 0 0 3px rgba(242, 240, 235, 0.9), 0 0 14px rgba(242, 240, 235, 0.65);
+  transform: scale(1.08);
+}

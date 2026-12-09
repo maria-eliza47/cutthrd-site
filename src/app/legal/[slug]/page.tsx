@@ -10,8 +10,8 @@ const LEGAL_CONTENT: Record<
     updated: '2026',
     sections: [
       {
-        heading: '1. Datele Operatorului Comercial',
-        body: 'Site-ul cutthrd.com este operat de [DENUMIRE OPERATOR COMERCIAL CUTTHRD], CUI [COMPLETAȚI CUI], Registrul Comerțului [J../.../....], sediu social [ADRESĂ], contact: Instagram DM @cutthrd (sau adresa oficială de contact a operatorului la lansare).',
+        heading: '1. Brand & Contact Oficial',
+        body: 'Site-ul cutthrd.com este magazinul oficial al brandului independent CUTTHRD (piese vestimentare unicat 1 of 1 realizate manual). Pentru orice întrebări sau confirmări de rezervare ne puteți contacta pe Instagram DM @cutthrd.',
       },
       {
         heading: '2. Produse Unicat (1 of 1)',

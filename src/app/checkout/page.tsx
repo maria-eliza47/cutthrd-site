@@ -2,22 +2,39 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {
   ArrowLeft,
   Box,
   CheckCircle2,
   Instagram,
   Lock,
-  MapPin,
   MessageCircle,
   Phone,
-  Search,
   ShoppingBag,
   Truck,
 } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
 import { ROMANIA_COUNTIES, ROMANIA_EASYBOX_LOCKERS } from '@/lib/seedData';
-import type { ContactMethod, DeliveryMethod, Order } from '@/lib/types';
+import type {
+  ContactMethod,
+  DeliveryMethod,
+  EasyboxLocker,
+  Order,
+} from '@/lib/types';
+
+const EasyboxMapPicker = dynamic(
+  () =>
+    import('@/components/EasyboxMapPicker').then((m) => m.EasyboxMapPicker),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[360px] items-center justify-center border border-[#262626] bg-[#080808] font-mono text-xs uppercase tracking-widest text-[#9ca3af]">
+        Se încarcă harta Easybox România...
+      </div>
+    ),
+  }
+);
 
 export default function CheckoutPage() {
   const { cartProducts, currentUser, settings, placeOrder, showToast } = useStore();
@@ -31,17 +48,15 @@ export default function CheckoutPage() {
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('easybox');
 
   // Easybox state
-  const [selectedCity, setSelectedCity] = useState<string>('Toate');
-  const [lockerSearch, setLockerSearch] = useState('');
   const [useCustomLocker, setUseCustomLocker] = useState(false);
-  const [selectedLockerId, setSelectedLockerId] = useState(
-    ROMANIA_EASYBOX_LOCKERS[0].id
+  const [selectedLocker, setSelectedLocker] = useState<EasyboxLocker>(
+    ROMANIA_EASYBOX_LOCKERS[0]
   );
   const [customCity, setCustomCity] = useState('');
   const [customLockerName, setCustomLockerName] = useState('');
   const [customLockerAddress, setCustomLockerAddress] = useState('');
 
-  // Doorstep courier state
+  // Address delivery state
   const [deliveryCounty, setDeliveryCounty] = useState('București');
   const [deliveryCity, setDeliveryCity] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
@@ -58,27 +73,6 @@ export default function CheckoutPage() {
     }
   }, [currentUser]);
 
-  const cities = useMemo(
-    () => [
-      'Toate',
-      ...Array.from(new Set(ROMANIA_EASYBOX_LOCKERS.map((l) => l.city))),
-    ],
-    []
-  );
-
-  const filteredLockers = useMemo(() => {
-    const q = lockerSearch.trim().toLowerCase();
-    return ROMANIA_EASYBOX_LOCKERS.filter((l) => {
-      if (selectedCity !== 'Toate' && l.city !== selectedCity) return false;
-      if (!q) return true;
-      return (
-        l.name.toLowerCase().includes(q) ||
-        l.address.toLowerCase().includes(q) ||
-        l.city.toLowerCase().includes(q)
-      );
-    });
-  }, [selectedCity, lockerSearch]);
-
   const activeLocker = useMemo(() => {
     if (useCustomLocker) {
       return {
@@ -87,16 +81,17 @@ export default function CheckoutPage() {
         address: customLockerAddress.trim(),
       };
     }
-    const found =
-      ROMANIA_EASYBOX_LOCKERS.find((l) => l.id === selectedLockerId) ??
-      ROMANIA_EASYBOX_LOCKERS[0];
-    return { city: found.city, name: found.name, address: found.address };
+    return {
+      city: selectedLocker.city,
+      name: selectedLocker.name,
+      address: selectedLocker.address,
+    };
   }, [
     useCustomLocker,
     customCity,
     customLockerName,
     customLockerAddress,
-    selectedLockerId,
+    selectedLocker,
   ]);
 
   const subtotal = cartProducts.reduce((s, p) => s + p.priceRon, 0);
@@ -588,81 +583,10 @@ export default function CheckoutPage() {
             {deliveryMethod === 'easybox' ? (
               <div>
                 {!useCustomLocker ? (
-                  <div>
-                    <div className="mb-4 grid gap-2.5 sm:grid-cols-2">
-                      <div>
-                        <label htmlFor="eb-city" className="sr-only">
-                          Filtrează după oraș
-                        </label>
-                        <select
-                          id="eb-city"
-                          value={selectedCity}
-                          onChange={(e) => setSelectedCity(e.target.value)}
-                          className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 font-mono text-xs uppercase text-[#f2f0eb]"
-                        >
-                          {cities.map((c) => (
-                            <option key={c} value={c}>
-                              Oraș: {c}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="relative">
-                        <Search
-                          className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#737373]"
-                          aria-hidden="true"
-                        />
-                        <label htmlFor="eb-search" className="sr-only">
-                          Caută easybox după nume sau stradă
-                        </label>
-                        <input
-                          id="eb-search"
-                          type="search"
-                          value={lockerSearch}
-                          onChange={(e) => setLockerSearch(e.target.value)}
-                          placeholder="Caută easybox sau stradă..."
-                          className="min-h-11 w-full border border-[#303030] bg-[#080808] pl-9 pr-3 text-sm text-[#f2f0eb]"
-                        />
-                      </div>
-                    </div>
-
-                    <fieldset>
-                      <legend className="sr-only">Lockere Easybox disponibile</legend>
-                      <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
-                        {filteredLockers.map((locker) => {
-                          const checked = selectedLockerId === locker.id;
-                          return (
-                            <label
-                              key={locker.id}
-                              className={`flex cursor-pointer items-start gap-3 border p-3 transition-colors ${
-                                checked
-                                  ? 'border-[#f2f0eb] bg-[#161616]'
-                                  : 'border-[#262626] bg-[#080808] hover:border-[#525252]'
-                              }`}
-                            >
-                              <input
-                                type="radio"
-                                name="easyboxLocker"
-                                value={locker.id}
-                                checked={checked}
-                                onChange={() => setSelectedLockerId(locker.id)}
-                                className="mt-1 h-4 w-4"
-                              />
-                              <div className="text-sm">
-                                <p className="font-mono text-xs font-bold uppercase text-[#f2f0eb]">
-                                  {locker.name} — {locker.city}
-                                </p>
-                                <p className="mt-0.5 flex items-center gap-1 text-xs text-[#9ca3af]">
-                                  <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                  {locker.address}
-                                </p>
-                              </div>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-                  </div>
+                  <EasyboxMapPicker
+                    selectedLocker={selectedLocker}
+                    onSelectLocker={setSelectedLocker}
+                  />
                 ) : (
                   <div className="space-y-3">
                     <div>
@@ -725,8 +649,8 @@ export default function CheckoutPage() {
                   className="mt-3 font-mono text-xs uppercase tracking-wider text-[#d1d5db] underline hover:text-[#f2f0eb]"
                 >
                   {useCustomLocker
-                    ? '← Alege din lista de lockere populare'
-                    : 'Nu găsești lockerul tău? Introdu alt Easybox manual'}
+                    ? '← Înapoi la harta Easybox'
+                    : 'Nu găsești un locker nou pe hartă? Introdu manual'}
                 </button>
               </div>
             ) : (
