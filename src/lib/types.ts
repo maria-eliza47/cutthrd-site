@@ -2,8 +2,6 @@ export type Category = 'hoodies' | 'tshirts' | 'pants' | 'accessories';
 
 export type CategoryFilter = 'all' | Category | 'archive';
 
-export type SortOption = 'newest' | 'price-asc' | 'price-desc';
-
 export type DeliveryMethod = 'easybox' | 'courier_door';
 
 export type ContactMethod = 'instagram' | 'phone';

@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
-import type { CategoryFilter, SortOption } from '@/lib/types';
+import type { CategoryFilter } from '@/lib/types';
 
 const DRAWER_CATEGORIES: { id: CategoryFilter; label: string }[] = [
   { id: 'all', label: 'Toate produsele' },
@@ -38,8 +38,6 @@ export function MenuDrawer() {
     setSelectedCategory,
     onlyAvailable,
     setOnlyAvailable,
-    sortBy,
-    setSortBy,
     searchTerm,
     resetFilters,
   } = useStore();
@@ -283,12 +281,12 @@ export function MenuDrawer() {
               </ul>
             </section>
 
-            {/* 2. Availability & Sort Filters */}
+            {/* 2. Availability Filter */}
             <section className="border-t border-[#222222] pt-5">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#9ca3af]">
                   <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Filtre & Sortare</span>
+                  <span>Disponibilitate</span>
                 </h2>
               </div>
 
@@ -302,35 +300,6 @@ export function MenuDrawer() {
                 />
                 <span>Doar piese disponibile (1/1)</span>
               </label>
-
-              {/* Sort options */}
-              <div className="mt-3.5">
-                <span className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
-                  Sortare
-                </span>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(
-                    [
-                      { id: 'newest', label: 'Noi' },
-                      { id: 'price-asc', label: 'Preț ↑' },
-                      { id: 'price-desc', label: 'Preț ↓' },
-                    ] as { id: SortOption; label: string }[]
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setSortBy(opt.id)}
-                      className={`min-h-9 border font-mono text-[11px] uppercase ${
-                        sortBy === opt.id
-                          ? 'border-[#f2f0eb] bg-[#f2f0eb] font-bold text-[#080808]'
-                          : 'border-[#262626] bg-[#121212] text-[#d1d5db]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </section>
 
             {/* 3. Quick Shortcuts */}

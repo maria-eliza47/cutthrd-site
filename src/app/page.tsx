@@ -35,7 +35,6 @@ function HomeContent() {
     setSelectedCategory,
     onlyAvailable,
     setOnlyAvailable,
-    sortBy,
     searchTerm,
     setSearchTerm,
     activeFilterCount,
@@ -87,8 +86,6 @@ function HomeContent() {
     });
 
     return [...list].sort((a, b) => {
-      if (sortBy === 'price-asc') return a.priceRon - b.priceRon;
-      if (sortBy === 'price-desc') return b.priceRon - a.priceRon;
       if (selectedCategory === 'all' && a.stock !== b.stock) {
         return b.stock - a.stock;
       }
@@ -99,7 +96,6 @@ function HomeContent() {
     selectedCategory,
     onlyAvailable,
     searchTerm,
-    sortBy,
   ]);
 
   return (

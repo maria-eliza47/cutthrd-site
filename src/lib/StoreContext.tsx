@@ -32,7 +32,6 @@ import type {
   OrderStatus,
   Product,
   Review,
-  SortOption,
   StoreSettings,
   StoredAccount,
   User,
@@ -220,8 +219,6 @@ interface StoreContextValue {
   setSelectedCategory: (cat: CategoryFilter) => void;
   onlyAvailable: boolean;
   setOnlyAvailable: (val: boolean) => void;
-  sortBy: SortOption;
-  setSortBy: (val: SortOption) => void;
   searchTerm: string;
   setSearchTerm: (val: string) => void;
   activeFilterCount: number;
@@ -296,7 +293,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('all');
   const [onlyAvailable, setOnlyAvailable] = useState<boolean>(false);
-  const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [searchTerm, setSearchTerm] = useState<string>('');
 
   const showToast = useCallback((msg: string) => {
@@ -537,14 +533,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let count = 0;
     if (selectedCategory !== 'all') count += 1;
     if (onlyAvailable) count += 1;
-    if (sortBy !== 'newest') count += 1;
     return count;
-  }, [selectedCategory, onlyAvailable, sortBy]);
+  }, [selectedCategory, onlyAvailable]);
 
   const resetFilters = useCallback(() => {
     setSelectedCategory('all');
     setOnlyAvailable(false);
-    setSortBy('newest');
     setSearchTerm('');
   }, []);
 
@@ -1263,8 +1257,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setSelectedCategory,
         onlyAvailable,
         setOnlyAvailable,
-        sortBy,
-        setSortBy,
         searchTerm,
         setSearchTerm,
         activeFilterCount,
