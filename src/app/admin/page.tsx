@@ -13,7 +13,6 @@ import {
   ImagePlus,
   Images,
   Instagram,
-  Lock,
   MessageCircle,
   Package,
   Phone,
@@ -53,6 +52,7 @@ const EMPTY_FORM = {
 
 export default function AdminPage() {
   const {
+    hydrated,
     currentUser,
     supabaseStatus,
     adminUsers,
@@ -61,9 +61,6 @@ export default function AdminPage() {
     gallery,
     reviews,
     settings,
-    setAuthModalOpen,
-    signIn,
-    loginAsDemoAdmin,
     uploadImage,
     addProduct,
     updateProduct,
@@ -83,12 +80,6 @@ export default function AdminPage() {
 
   const [tab, setTab] = useState<AdminTab>('products');
   const [prodSearch, setProdSearch] = useState('');
-
-  // Lock screen login state
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
 
   // Product modal state
   const [productModalOpen, setProductModalOpen] = useState(false);
@@ -147,139 +138,34 @@ export default function AdminPage() {
       </span>
     );
 
+  if (!hydrated) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24 text-center">
+        <p className="font-mono text-xs uppercase tracking-widest text-[#737373]">
+          Se încarcă...
+        </p>
+      </div>
+    );
+  }
+
   if (!isAdmin) {
     return (
-      <div className="mx-auto max-w-md px-4 py-16">
-        <div className="border border-[#262626] bg-[#0c0c0c] p-7">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[#f2f0eb]">
-              <Lock className="h-5 w-5" aria-hidden="true" />
-              <h1 className="font-mono text-sm font-bold uppercase tracking-widest">
-                Admin CUTTHRD
-              </h1>
-            </div>
-            {statusBadge}
-          </div>
-          <p className="text-sm leading-relaxed text-[#9ca3af]">
-            Acces dedicat exclusiv <strong className="text-[#f2f0eb]">echipei CUTTHRD</strong> pentru gestionarea produselor, comenzilor și galeriei.
-          </p>
-
-          {supabaseStatus === 'needs_sql' && (
-            <p className="mt-3 border border-amber-500/40 bg-amber-950/20 p-3 font-mono text-xs text-amber-200">
-              Cheile Supabase sunt conectate, dar tabelele nu există încă. Rulează fișierul <code>supabase/schema.sql</code> în SQL Editor din Supabase.
-            </p>
-          )}
-
-          {currentUser && (
-            <p className="mt-3 border border-[#ef4444]/40 bg-[#ef4444]/10 p-3 font-mono text-xs text-[#fca5a5]">
-              Ești conectat momentan ca {currentUser.email} (cont client). Intră cu un cont de admin mai jos.
-            </p>
-          )}
-
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setLoginError(null);
-              setLoginLoading(true);
-              try {
-                const res = await signIn(loginEmail, loginPassword);
-                if (!res.ok) {
-                  setLoginError(res.error);
-                } else if (res.user.role !== 'admin') {
-                  setLoginError('Acest email nu este în lista de administratori CUTTHRD.');
-                }
-              } finally {
-                setLoginLoading(false);
-              }
-            }}
-            className="mt-5 space-y-4"
-          >
-            <div>
-              <label
-                htmlFor="adm-email"
-                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
-              >
-                Email Admin
-              </label>
-              <input
-                id="adm-email"
-                type="email"
-                autoComplete="username"
-                required
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="admin@cutthrd.com"
-                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="adm-pass"
-                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
-              >
-                Parolă
-              </label>
-              <input
-                id="adm-pass"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
-              />
-            </div>
-            {loginError && (
-              <p role="alert" className="font-mono text-xs text-[#f87171]">
-                {loginError}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="min-h-11 w-full border border-[#f2f0eb] bg-[#f2f0eb] font-mono text-xs font-bold uppercase tracking-widest text-[#080808] disabled:opacity-60"
-            >
-              {loginLoading ? 'Se verifică...' : 'Intră în Panou Admin'}
-            </button>
-          </form>
-
-          {supabaseStatus === 'connected' ? (
-            <div className="mt-5 border-t border-[#222222] pt-4 text-center">
-              <p className="text-xs text-[#9ca3af]">
-                Prima dată când intri cu un cont de administrator autorizat?
-              </p>
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="mt-2 font-mono text-xs uppercase tracking-wider text-[#f2f0eb] underline"
-              >
-                Creează-ți parola acum (Sign Up)
-              </button>
-            </div>
-          ) : (
-            <div className="mt-6 border-t border-[#222222] pt-4">
-              <p className="mb-2.5 font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
-                Testare rapidă locală (Demo):
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => loginAsDemoAdmin('alina')}
-                  className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
-                >
-                  Admin Demo 1
-                </button>
-                <button
-                  type="button"
-                  onClick={() => loginAsDemoAdmin('maria')}
-                  className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
-                >
-                  Admin Demo 2
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+      <div className="mx-auto max-w-xl px-4 py-24 text-center">
+        <p className="font-mono text-xs uppercase tracking-widest text-[#737373]">
+          404
+        </p>
+        <h1 className="mt-2 font-display text-3xl font-extrabold uppercase text-[#f2f0eb]">
+          Pagină inexistentă
+        </h1>
+        <p className="mt-2 text-sm text-[#9ca3af]">
+          Pagina pe care o cauți nu există sau a fost mutată.
+        </p>
+        <Link
+          href="/"
+          className="mt-6 inline-flex min-h-12 items-center justify-center border border-[#f2f0eb] bg-[#f2f0eb] px-6 py-3 font-mono text-xs font-bold uppercase tracking-widest text-[#080808] hover:bg-transparent hover:text-[#f2f0eb]"
+        >
+          Înapoi la magazin
+        </Link>
       </div>
     );
   }

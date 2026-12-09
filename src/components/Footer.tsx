@@ -130,11 +130,6 @@ export function Footer() {
                 Politica Cookies
               </Link>
             </li>
-            <li>
-              <Link href="/admin" className="text-[#f2f0eb] underline">
-                Admin Portal (Echipă)
-              </Link>
-            </li>
           </ul>
 
           {/* Mandatory Romanian ANPC links */}

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Eye, EyeOff, ShieldCheck, X } from 'lucide-react';
+import { Eye, EyeOff, X } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
 import { ModalDialog } from './ModalDialog';
 
@@ -9,10 +9,8 @@ export function AuthModal() {
   const {
     authModalOpen,
     setAuthModalOpen,
-    supabaseStatus,
     signIn,
     signUp,
-    loginAsDemoAdmin,
   } = useStore();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [name, setName] = useState('');
@@ -232,34 +230,9 @@ export function AuthModal() {
           </button>
         </form>
 
-        {supabaseStatus === 'connected' ? (
-          <p className="mt-5 border-t border-[#242424] pt-4 text-center font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
-            Autentificare securizată prin Supabase Auth
-          </p>
-        ) : (
-          <div className="mt-6 border-t border-[#242424] pt-4">
-            <div className="mb-2.5 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#f2f0eb]" aria-hidden="true" />
-              <span>Acces Admin Echipă (Demo local)</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => loginAsDemoAdmin('alina')}
-                className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-[11px] uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
-              >
-                Admin Demo 1
-              </button>
-              <button
-                type="button"
-                onClick={() => loginAsDemoAdmin('maria')}
-                className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-[11px] uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
-              >
-                Admin Demo 2
-              </button>
-            </div>
-          </div>
-        )}
+        <p className="mt-5 border-t border-[#242424] pt-4 text-center font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
+          Autentificare securizată CUTTHRD
+        </p>
       </div>
     </ModalDialog>
   );
