@@ -158,7 +158,7 @@ export default function AdminPage() {
             {statusBadge}
           </div>
           <p className="text-sm leading-relaxed text-[#9ca3af]">
-            Acces dedicat exclusiv <strong className="text-[#f2f0eb]">Mariei și Alinei</strong> pentru gestionarea produselor, comenzilor și galeriei.
+            Acces dedicat exclusiv <strong className="text-[#f2f0eb]">echipei CUTTHRD</strong> pentru gestionarea produselor, comenzilor și galeriei.
           </p>
 
           {supabaseStatus === 'needs_sql' && (
@@ -205,7 +205,7 @@ export default function AdminPage() {
                 required
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="blapivus@gmail.com"
+                placeholder="admin@cutthrd.com"
                 className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
               />
             </div>
@@ -243,9 +243,7 @@ export default function AdminPage() {
           {supabaseStatus === 'connected' ? (
             <div className="mt-5 border-t border-[#222222] pt-4 text-center">
               <p className="text-xs text-[#9ca3af]">
-                Prima dată când intri cu{' '}
-                <strong className="text-[#f2f0eb]">blapivus@gmail.com</strong> sau{' '}
-                <strong className="text-[#f2f0eb]">calinoiualina9@gmail.com</strong>?
+                Prima dată când intri cu un cont de administrator autorizat?
               </p>
               <button
                 type="button"
@@ -266,14 +264,14 @@ export default function AdminPage() {
                   onClick={() => loginAsDemoAdmin('alina')}
                   className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
                 >
-                  Intră ca Alina
+                  Admin Demo 1
                 </button>
                 <button
                   type="button"
                   onClick={() => loginAsDemoAdmin('maria')}
                   className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-xs uppercase text-[#f2f0eb] hover:border-[#f2f0eb]"
                 >
-                  Intră ca Maria
+                  Admin Demo 2
                 </button>
               </div>
             </div>
@@ -1211,7 +1209,7 @@ export default function AdminPage() {
               Echipă Admin (cine poate edita site-ul)
             </h2>
             <p className="mt-2 text-xs leading-relaxed text-[#9ca3af]">
-              Doar emailurile din această listă pot adăuga/edita produse, poze și comenzi. Când Alina își face cont cu emailul ei, adaugă-l aici.
+              Doar emailurile autorizate din această listă pot adăuga/edita produse, poze și comenzi.
             </p>
 
             <ul className="mt-4 space-y-2">
@@ -1258,7 +1256,7 @@ export default function AdminPage() {
                   htmlFor="new-adm-name"
                   className="mb-1 block font-mono text-[11px] uppercase text-[#d1d5db]"
                 >
-                  Nume (ex. Alina)
+                  Nume membru
                 </label>
                 <input
                   id="new-adm-name"
@@ -1266,7 +1264,7 @@ export default function AdminPage() {
                   required
                   value={newAdminName}
                   onChange={(e) => setNewAdminName(e.target.value)}
-                  placeholder="Alina"
+                  placeholder="ex. Studio Admin"
                   className="min-h-10 w-full border border-[#303030] bg-[#080808] px-3 text-sm text-[#f2f0eb]"
                 />
               </div>
@@ -1275,7 +1273,7 @@ export default function AdminPage() {
                   htmlFor="new-adm-email"
                   className="mb-1 block font-mono text-[11px] uppercase text-[#d1d5db]"
                 >
-                  Email real (ex. alina@gmail.com)
+                  Email autorizat
                 </label>
                 <input
                   id="new-adm-email"

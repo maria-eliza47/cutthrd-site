@@ -248,14 +248,14 @@ export function AuthModal() {
                 onClick={() => loginAsDemoAdmin('alina')}
                 className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-[11px] uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
               >
-                Intră ca Alina
+                Admin Demo 1
               </button>
               <button
                 type="button"
                 onClick={() => loginAsDemoAdmin('maria')}
                 className="min-h-10 border border-[#333333] bg-[#141414] px-3 font-mono text-[11px] uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
               >
-                Intră ca Maria
+                Admin Demo 2
               </button>
             </div>
           </div>

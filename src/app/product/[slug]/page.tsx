@@ -110,7 +110,7 @@ export default function ProductDetailPage({
     setComment('');
     showToast(
       settings.requireReviewApproval
-        ? 'Recenzia a fost trimisă și așteaptă aprobarea Alinei.'
+        ? 'Recenzia a fost trimisă și așteaptă aprobarea echipei CUTTHRD.'
         : 'Mulțumim! Recenzia ta a fost publicată.'
     );
   };
@@ -386,7 +386,7 @@ export default function ProductDetailPage({
                   <p className="flex items-start gap-2">
                     <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[#f2f0eb]" aria-hidden="true" />
                     <span>
-                      Rezervare instant 1-of-1 pe site • Confirmare directă cu Alina pe Instagram (@cutthrd) sau Telefon / WhatsApp.
+                      Rezervare instant 1-of-1 pe site • Confirmare directă CUTTHRD pe Instagram (@cutthrd) sau Telefon / WhatsApp.
                     </span>
                   </p>
                 </div>

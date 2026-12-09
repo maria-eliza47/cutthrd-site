@@ -175,6 +175,12 @@ export default function CheckoutPage() {
         return;
       }
 
+      void fetch('/api/notify-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order: orderRes.order }),
+      }).catch(() => {});
+
       setConfirmedOrder(orderRes.order);
       showToast(`Piesă rezervată: ${orderRes.order.orderNumber}`);
     } catch {
@@ -206,13 +212,13 @@ export default function CheckoutPage() {
             <span className="font-mono text-[#f2f0eb]">SOLD OUT</span> pe site.{' '}
             {confirmedOrder.contactMethod === 'instagram' && confirmedOrder.instagramHandle ? (
               <>
-                Alina îți va trimite mesaj de confirmare pe Instagram (
+                Echipa CUTTHRD vă va contacta pe Instagram (
                 <strong className="text-[#f2f0eb]">{confirmedOrder.instagramHandle}</strong>) de pe{' '}
-                <strong className="text-[#f2f0eb]">@cutthrd</strong> pentru finalizarea comenzii și expediere.
+                <strong className="text-[#f2f0eb]">@cutthrd</strong> pentru confirmarea finală și expediere.
               </>
             ) : (
               <>
-                Alina te va contacta pe numărul{' '}
+                Echipa CUTTHRD vă va contacta pe numărul{' '}
                 <strong className="text-[#f2f0eb]">{confirmedOrder.customerPhone}</strong> (WhatsApp / SMS)
                 pentru confirmarea finală și expediere.
               </>
@@ -343,7 +349,7 @@ export default function CheckoutPage() {
           {/* Step 1: Contact for Confirmation */}
           <section className="border border-[#262626] bg-[#0c0c0c] p-6">
             <h2 className="mb-4 font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
-              1. Cum te contactează Alina pentru confirmare?
+              1. Cum doriți să fiți contactat pentru confirmare și livrare?
             </h2>
 
             <fieldset className="mb-5">
@@ -370,7 +376,7 @@ export default function CheckoutPage() {
                       Instagram DM
                     </span>
                     <p className="mt-1 text-xs text-[#9ca3af]">
-                      Îți lași <span className="font-mono text-[#d1d5db]">@username</span>-ul și Alina îți scrie de pe @cutthrd.
+                      Lăsați <span className="font-mono text-[#d1d5db]">@username</span>-ul de Instagram și vă contactăm de pe @cutthrd.
                     </p>
                   </div>
                 </label>
@@ -396,7 +402,7 @@ export default function CheckoutPage() {
                       Telefon / WhatsApp
                     </span>
                     <p className="mt-1 text-xs text-[#9ca3af]">
-                      Nu ai Instagram? Lasă numărul tău și îți scriem pe WhatsApp / SMS.
+                      Nu aveți Instagram? Lăsați numărul de telefon și vă contactăm pe WhatsApp / SMS.
                     </p>
                   </div>
                 </label>
@@ -821,14 +827,14 @@ export default function CheckoutPage() {
             <div className="border border-[#2b2b2b] bg-[#121212] p-4 text-sm text-[#d1d5db]">
               <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#f2f0eb]">
                 <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Rezervare instant pe site • Confirmare direct cu Alina</span>
+                <span>Rezervare instant pe site • Confirmare directă CUTTHRD</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[#9ca3af]">
-                În momentul în care apeși pe butonul de mai jos, piesa unicat este rezervată instant pe numele tău (devine <strong className="text-[#f2f0eb]">SOLD OUT</strong> pe site ca să nu o poată lua altcineva), iar Alina îți scrie pe{' '}
+                În momentul în care trimiteți rezervarea, piesa unicat este blocată automat pe numele dumneavoastră (devine <strong className="text-[#f2f0eb]">SOLD OUT</strong> pe site), iar echipa CUTTHRD vă contactează pe{' '}
                 {contactMethod === 'instagram'
                   ? 'Instagram DM (@cutthrd)'
                   : 'WhatsApp / SMS'}{' '}
-                pentru confirmarea finală și detalii de plată / livrare.
+                pentru confirmarea finală și detaliile de livrare.
               </p>
             </div>
 

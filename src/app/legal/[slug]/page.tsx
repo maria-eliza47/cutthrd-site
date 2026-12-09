@@ -11,7 +11,7 @@ const LEGAL_CONTENT: Record<
     sections: [
       {
         heading: '1. Datele Operatorului Comercial',
-        body: 'Site-ul cutthrd.com este operat de [DENUMIRE PFA / SRL ALINA], CUI [COMPLETAȚI CUI], Registrul Comerțului [J../.../....], sediu social [ADRESĂ], contact: Instagram DM @cutthrd (sau adresa oficială de contact a operatorului la lansare).',
+        body: 'Site-ul cutthrd.com este operat de [DENUMIRE OPERATOR COMERCIAL CUTTHRD], CUI [COMPLETAȚI CUI], Registrul Comerțului [J../.../....], sediu social [ADRESĂ], contact: Instagram DM @cutthrd (sau adresa oficială de contact a operatorului la lansare).',
       },
       {
         heading: '2. Produse Unicat (1 of 1)',
@@ -19,7 +19,7 @@ const LEGAL_CONTENT: Record<
       },
       {
         heading: '3. Prețuri și Confirmare Comandă',
-        body: 'Prețurile sunt exprimate în RON. După rezervarea piesei pe site, confirmarea finală și detaliile de plată și expediere se stabilesc direct cu Alina prin Instagram DM (@cutthrd) sau pe Telefon / WhatsApp.',
+        body: 'Prețurile sunt exprimate în RON. După rezervarea piesei pe site, confirmarea finală și detaliile de plată și expediere se stabilesc direct cu echipa CUTTHRD prin Instagram DM (@cutthrd) sau pe Telefon / WhatsApp.',
       },
     ],
   },

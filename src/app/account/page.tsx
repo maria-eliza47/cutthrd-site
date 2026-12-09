@@ -8,7 +8,7 @@ import { ProductCard } from '@/components/ProductCard';
 import type { OrderStatus } from '@/lib/types';
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
-  pending_confirmation: 'Rezervată • Așteaptă confirmarea Alinei',
+  pending_confirmation: 'Rezervată • În așteptare confirmare',
   paid: 'Confirmată',
   preparing: 'În pregătire atelier',
   shipped_easybox: 'Predată la curier / Easybox',

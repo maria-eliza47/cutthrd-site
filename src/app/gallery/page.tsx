@@ -32,7 +32,7 @@ export default function GalleryPage() {
           CUTTHRD Gallery
         </h1>
         <p className="mt-3 max-w-2xl text-sm text-[#9ca3af]">
-          Ședințe foto, detalii de pictură manuală și outfit-uri rework. Pozele noi încărcate de Alina din panoul Admin apar automat aici.
+          Ședințe foto, detalii de pictură manuală, proces de atelier și piese 1-of-1 reworked.
         </p>
 
         <div className="mt-6 flex flex-wrap gap-2">
