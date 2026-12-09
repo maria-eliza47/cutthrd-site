@@ -139,7 +139,7 @@ export default function CheckoutPage() {
       deliveryMethod === 'courier_door' &&
       (!deliveryCounty || !deliveryCity.trim() || !deliveryAddress.trim())
     ) {
-      setError('Completează județul, localitatea și adresa completă pentru curier.');
+      setError('Completează județul, localitatea și adresa completă de livrare.');
       return;
     }
 
@@ -259,7 +259,7 @@ export default function CheckoutPage() {
             <div className="flex justify-between gap-4">
               <span className="text-[#9ca3af]">
                 {confirmedOrder.deliveryMethod === 'courier_door'
-                  ? 'Curier la ușă (RO)'
+                  ? 'Livrare la adresă'
                   : 'Locker Easybox'}
               </span>
               <span className="text-right text-[#f2f0eb]">
@@ -512,7 +512,7 @@ export default function CheckoutPage() {
             </div>
           </section>
 
-          {/* Step 2: Delivery Method (Easybox vs Curier la ușă) */}
+          {/* Step 2: Delivery Method (Easybox vs Livrare la adresă) */}
           <section className="border border-[#262626] bg-[#0c0c0c] p-6">
             <h2 className="mb-4 font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
               2. Metodă de livrare (doar România)
@@ -571,7 +571,7 @@ export default function CheckoutPage() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-[#f2f0eb]">
                         <Truck className="h-4 w-4" aria-hidden="true" />
-                        Curier la ușă
+                        Livrare la adresă
                       </span>
                       <span className="font-mono text-xs font-bold text-[#f2f0eb]">
                         {qualifiesFree ? 'GRATUIT' : `${settings.courierFeeRon} RON`}
@@ -899,7 +899,7 @@ export default function CheckoutPage() {
               <div className="flex justify-between text-[#9ca3af]">
                 <span>
                   {deliveryMethod === 'courier_door'
-                    ? 'Curier la ușă (România)'
+                    ? 'Livrare la adresă (România)'
                     : 'Sameday Easybox (România)'}
                 </span>
                 <span>{shippingFee === 0 ? 'GRATUIT' : `${shippingFee} RON`}</span>

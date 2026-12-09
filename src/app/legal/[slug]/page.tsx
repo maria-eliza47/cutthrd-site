@@ -24,12 +24,12 @@ const LEGAL_CONTENT: Record<
     ],
   },
   'livrare-retur': {
-    title: 'Livrare în România (Easybox & Curier) & Retur',
+    title: 'Livrare în România & Retur',
     updated: '2026',
     sections: [
       {
-        heading: '1. Livrarea exclusiv în România (Sameday Easybox sau Curier la ușă)',
-        body: 'Expediem comenzile în 1–2 zile lucrătoare exclusiv pe teritoriul României, la alegere către orice locker Sameday Easybox (cod PIN + QR prin SMS) sau prin curier rapid direct la adresa ta.',
+        heading: '1. Livrarea exclusiv în România (Easybox sau la adresă)',
+        body: 'Expediem comenzile în 1–2 zile lucrătoare exclusiv pe teritoriul României, la alegere către orice locker Sameday Easybox (cod PIN + QR prin SMS) sau direct la adresa introdusă la rezervare.',
       },
       {
         heading: '2. Costuri de Transport',

@@ -176,7 +176,7 @@ export default function AccountPage() {
                       <>
                         <p className="flex items-center gap-1.5 text-[#f2f0eb]">
                           <Truck className="h-3.5 w-3.5" aria-hidden="true" />
-                          Curier la ușă (România)
+                          Livrare la adresă (România)
                         </p>
                         <p className="mt-1 text-[#9ca3af]">
                           {order.deliveryAddress}, {order.deliveryCity}, Jud. {order.deliveryCounty}

@@ -393,7 +393,7 @@ values (
   18,
   22,
   400,
-  '1 OF 1 HANDMADE • NO FACTORY LINE • DESTROY THE BASIC • LIVRARE ÎN TOATĂ ROMÂNIA (EASYBOX & CURIER LA UȘĂ)',
+  '1 OF 1 HANDMADE • NO FACTORY LINE • DESTROY THE BASIC • LIVRARE ÎN TOATĂ ROMÂNIA',
   'https://www.instagram.com/cutthrd',
   'https://www.tiktok.com/@cutthrd?_r=1&_t=ZN-9BzMuDINbyo',
   '',

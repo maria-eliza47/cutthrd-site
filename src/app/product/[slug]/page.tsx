@@ -378,7 +378,7 @@ export default function ProductDetailPage({
                   <p className="flex items-start gap-2">
                     <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#f2f0eb]" aria-hidden="true" />
                     <span>
-                      <strong className="text-[#f2f0eb]">Curier la ușă:</strong>{' '}
+                      <strong className="text-[#f2f0eb]">Livrare la adresă:</strong>{' '}
                       {settings.courierFeeRon} RON (gratuit peste{' '}
                       {settings.freeShippingThresholdRon} RON).
                     </span>

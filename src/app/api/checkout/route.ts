@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     if (body.shippingFeeRon > 0) {
       const shippingLabel =
         body.deliveryMethod === 'courier_door'
-          ? `Curier la ușă România (${body.doorAddress?.city ?? ''}, ${body.doorAddress?.county ?? ''})`
+          ? `Livrare la adresă România (${body.doorAddress?.city ?? ''}, ${body.doorAddress?.county ?? ''})`
           : `Livrare Sameday Easybox (${body.easybox?.name ?? ''})`;
 
       lineItems.push({

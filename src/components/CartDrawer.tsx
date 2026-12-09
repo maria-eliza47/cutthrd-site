@@ -138,7 +138,7 @@ export function CartDrawer() {
             <div className="flex items-center justify-between text-[#9ca3af]">
               <span className="inline-flex items-center gap-1.5">
                 <Box className="h-3.5 w-3.5" aria-hidden="true" />
-                Livrare RO (Easybox / Curier)
+                Livrare România
               </span>
               <span>
                 {shippingFee === 0

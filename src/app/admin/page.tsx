@@ -414,7 +414,7 @@ export default function AdminPage() {
   const handleCopyAwbData = async (o: Order) => {
     const destLine =
       o.deliveryMethod === 'courier_door'
-        ? `Curier la ușă (RO): ${o.deliveryAddress ?? ''}, ${o.deliveryCity ?? ''}, Jud. ${o.deliveryCounty ?? ''}${o.deliveryPostalCode ? `, CP ${o.deliveryPostalCode}` : ''}`
+        ? `Livrare la adresă (RO): ${o.deliveryAddress ?? ''}, ${o.deliveryCity ?? ''}, Jud. ${o.deliveryCounty ?? ''}${o.deliveryPostalCode ? `, CP ${o.deliveryPostalCode}` : ''}`
         : `Sameday Easybox: ${o.easyboxName ?? ''} (${o.easyboxCity ?? ''}) - ${o.easyboxAddress ?? ''}`;
 
     const contactLine =
@@ -758,7 +758,7 @@ export default function AdminPage() {
 
                     {o.deliveryMethod === 'courier_door' ? (
                       <p className="mt-2.5">
-                        <strong className="text-[#f2f0eb]">Curier la ușă (RO):</strong>{' '}
+                        <strong className="text-[#f2f0eb]">Livrare la adresă (RO):</strong>{' '}
                         {o.deliveryAddress}, {o.deliveryCity}, Jud. {o.deliveryCounty}
                         {o.deliveryPostalCode ? ` (${o.deliveryPostalCode})` : ''}
                       </p>
@@ -1045,7 +1045,7 @@ export default function AdminPage() {
                   htmlFor="set-courier"
                   className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
                 >
-                  Taxă curier la ușă (RON)
+                  Taxă livrare la adresă (RON)
                 </label>
                 <input
                   id="set-courier"

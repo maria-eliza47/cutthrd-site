@@ -41,7 +41,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   courierFeeRon: 22,
   freeShippingThresholdRon: 400,
   announcementText:
-    '1 OF 1 HANDMADE • NO FACTORY LINE • DESTROY THE BASIC • LIVRARE ÎN TOATĂ ROMÂNIA (EASYBOX & CURIER LA UȘĂ)',
+    '1 OF 1 HANDMADE • NO FACTORY LINE • DESTROY THE BASIC • LIVRARE ÎN TOATĂ ROMÂNIA',
   instagramUrl: 'https://www.instagram.com/cutthrd',
   tiktokUrl: 'https://www.tiktok.com/@cutthrd?_r=1&_t=ZN-9BzMuDINbyo',
   contactEmail: '',
