@@ -163,8 +163,10 @@ export async function POST(req: NextRequest) {
             method: 'POST',
             headers: {
               'Content-Type': 'text/plain; charset=utf-8',
-              Title: `CUTTHRD Rezervare noua ${order.orderNumber}`,
-              Priority: 'high',
+              Title: `CUTTHRD Rezervare noua ${order.orderNumber} (${order.totalRon} RON)`,
+              Priority: 'urgent',
+              Tags: 'shopping_bags',
+              Click: adminUrl,
             },
             body: plainText,
           });
@@ -172,6 +174,82 @@ export async function POST(req: NextRequest) {
         }
       } catch {
         // Ignore webhook error
+      }
+    }
+
+    // Telegram Bot channel (100% free heads-up pop-up on iOS/Android)
+    const tgToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+    const tgChatsRaw = process.env.TELEGRAM_CHAT_ID?.trim();
+    if (tgToken && tgChatsRaw) {
+      const chatIds = tgChatsRaw
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean);
+      for (const chatId of chatIds) {
+        try {
+          const tgRes = await fetch(
+            `https://api.telegram.org/bot${tgToken}/sendMessage`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                chat_id: chatId,
+                text: plainText,
+                disable_web_page_preview: true,
+              }),
+            }
+          );
+          if (tgRes.ok && !channels.includes('telegram')) {
+            channels.push('telegram');
+          }
+        } catch {
+          // Ignore Telegram error
+        }
+      }
+    }
+
+    // Real cellular SMS via Twilio REST API (when configured)
+    const twilioSid = process.env.TWILIO_ACCOUNT_SID?.trim();
+    const twilioToken = process.env.TWILIO_AUTH_TOKEN?.trim();
+    const twilioFrom = process.env.TWILIO_FROM_NUMBER?.trim();
+    const smsTargetsRaw = process.env.ORDER_NOTIFY_SMS_TO?.trim();
+    if (twilioSid && twilioToken && twilioFrom && smsTargetsRaw) {
+      const smsTargets = smsTargetsRaw
+        .split(',')
+        .map((num) => num.trim())
+        .filter(Boolean);
+      const itemsShort = order.items.map((i) => i.title).join(', ');
+      const contactShort =
+        order.contactMethod === 'instagram' && cleanIg
+          ? `IG @${cleanIg}, Tel ${order.customerPhone}`
+          : `Tel ${order.customerPhone}`;
+      const smsBody = `CUTTHRD Rezervare ${order.orderNumber} (${order.totalRon} RON) - ${order.customerName}, ${contactShort}, ${itemsShort}. Admin: ${adminUrl}`;
+      const authHeader = `Basic ${Buffer.from(`${twilioSid}:${twilioToken}`).toString('base64')}`;
+
+      for (const toNumber of smsTargets) {
+        try {
+          const params = new URLSearchParams({
+            To: toNumber,
+            From: twilioFrom,
+            Body: smsBody,
+          });
+          const smsRes = await fetch(
+            `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: authHeader,
+                'Content-Type': 'application/x-www-form-urlencoded',
+              },
+              body: params.toString(),
+            }
+          );
+          if (smsRes.ok && !channels.includes('sms')) {
+            channels.push('sms');
+          }
+        } catch {
+          // Ignore SMS error
+        }
       }
     }
 

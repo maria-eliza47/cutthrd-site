@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useMemo } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -8,8 +8,10 @@ import {
   ArrowRight,
   ExternalLink,
   Instagram,
+  MessageSquarePlus,
   Search,
   SlidersHorizontal,
+  Star,
   X,
 } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
@@ -30,6 +32,8 @@ function HomeContent() {
   const {
     products,
     gallery,
+    reviews,
+    currentUser,
     settings,
     selectedCategory,
     setSelectedCategory,
@@ -40,7 +44,65 @@ function HomeContent() {
     activeFilterCount,
     resetFilters,
     setMenuDrawerOpen,
+    addReview,
+    showToast,
   } = useStore();
+
+  const [reviewFormOpen, setReviewFormOpen] = useState(false);
+  const [revProductId, setRevProductId] = useState('');
+  const [revAuthor, setRevAuthor] = useState('');
+  const [revRating, setRevRating] = useState<1 | 2 | 3 | 4 | 5>(5);
+  const [revComment, setRevComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const approvedReviews = useMemo(() => {
+    return [...reviews]
+      .filter((r) => r.approved)
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+  }, [reviews]);
+
+  const avgRating = useMemo(() => {
+    if (approvedReviews.length === 0) return null;
+    const sum = approvedReviews.reduce((acc, r) => acc + r.rating, 0);
+    return (sum / approvedReviews.length).toFixed(1);
+  }, [approvedReviews]);
+
+  const handleHomeReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetProductId = revProductId || products[0]?.id;
+    if (!targetProductId || revComment.trim().length < 5) {
+      showToast('Alege produsul și scrie o recenzie de minim 5 caractere.');
+      return;
+    }
+    const finalName = (revAuthor.trim() || currentUser?.name || '').trim();
+    if (!finalName) {
+      showToast('Introdu numele tău pentru a publica recenzia.');
+      return;
+    }
+
+    setSubmittingReview(true);
+    try {
+      const created = await addReview({
+        productId: targetProductId,
+        authorName: finalName,
+        rating: revRating,
+        comment: revComment.trim(),
+      });
+      if (!created) return;
+      setRevComment('');
+      setReviewFormOpen(false);
+      showToast(
+        settings.requireReviewApproval
+          ? 'Recenzia a fost trimisă și așteaptă aprobarea echipei CUTTHRD.'
+          : 'Mulțumim! Recenzia ta a fost publicată.'
+      );
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   const urlCat = searchParams.get('cat') as CategoryFilter | 'tops' | 'caps' | null;
   const urlQuery = searchParams.get('q');
@@ -317,6 +379,205 @@ function HomeContent() {
               </Link>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* CLIENT REVIEWS / FEEDBACK SECTION */}
+      <section id="recenzii" className="border-t border-[#262626] bg-[#080808]">
+        <div className="mx-auto max-w-7xl px-3 py-10 sm:px-6">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#9ca3af]">
+                FEEDBACK CLIENȚI
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-3">
+                <h2 className="font-display text-xl font-extrabold uppercase tracking-tight text-[#f2f0eb] sm:text-2xl">
+                  Recenzii
+                </h2>
+                {avgRating && (
+                  <span className="inline-flex items-center gap-1 border border-[#333333] bg-[#121212] px-2.5 py-0.5 font-mono text-xs font-bold text-[#f2f0eb]">
+                    <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                    {avgRating} · {approvedReviews.length}{' '}
+                    {approvedReviews.length === 1 ? 'recenzie' : 'recenzii'}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {products.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRevProductId((prev) => prev || products[0]?.id || '');
+                  setRevAuthor((prev) => prev || currentUser?.name || '');
+                  setReviewFormOpen((prev) => !prev);
+                }}
+                className="inline-flex min-h-10 items-center gap-2 border border-[#f2f0eb] bg-[#111111] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#f2f0eb] transition-colors hover:bg-[#f2f0eb] hover:text-[#080808]"
+              >
+                <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
+                <span>{reviewFormOpen ? 'Închide formularul' : 'Lasă o recenzie'}</span>
+              </button>
+            )}
+          </div>
+
+          {reviewFormOpen && products.length > 0 && (
+            <form
+              onSubmit={handleHomeReviewSubmit}
+              className="mb-8 space-y-4 border border-[#2f2f2f] bg-[#0c0c0c] p-5"
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="home-rev-product"
+                    className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-[#d1d5db]"
+                  >
+                    Piesa comandată <span aria-hidden="true">*</span>
+                  </label>
+                  <select
+                    id="home-rev-product"
+                    value={revProductId || products[0]?.id || ''}
+                    onChange={(e) => setRevProductId(e.target.value)}
+                    className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-sm text-[#f2f0eb]"
+                  >
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                        {p.stock <= 0 ? ' (Archive)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="home-rev-author"
+                    className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-[#d1d5db]"
+                  >
+                    Numele tău <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="home-rev-author"
+                    type="text"
+                    required
+                    value={revAuthor}
+                    onChange={(e) => setRevAuthor(e.target.value)}
+                    placeholder="ex. Bianca T."
+                    className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+                  />
+                </div>
+              </div>
+
+              <fieldset>
+                <legend className="mb-1.5 font-mono text-xs uppercase tracking-wider text-[#d1d5db]">
+                  Rating
+                </legend>
+                <div className="flex max-w-sm gap-2">
+                  {([1, 2, 3, 4, 5] as const).map((starVal) => (
+                    <label
+                      key={starVal}
+                      className={`flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1 border font-mono text-xs transition-colors ${
+                        revRating === starVal
+                          ? 'border-[#f2f0eb] bg-[#f2f0eb] font-bold text-[#080808]'
+                          : 'border-[#303030] bg-[#080808] text-[#d1d5db]'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="home-rating"
+                        value={starVal}
+                        checked={revRating === starVal}
+                        onChange={() => setRevRating(starVal)}
+                        className="sr-only"
+                      />
+                      <span>{starVal}</span>
+                      <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div>
+                <label
+                  htmlFor="home-rev-comment"
+                  className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-[#d1d5db]"
+                >
+                  Recenzia ta <span aria-hidden="true">*</span>
+                </label>
+                <textarea
+                  id="home-rev-comment"
+                  rows={3}
+                  required
+                  minLength={5}
+                  value={revComment}
+                  onChange={(e) => setRevComment(e.target.value)}
+                  placeholder="Cum ți se pare fit-ul, materialul și pictura / cusăturile?"
+                  className="w-full border border-[#303030] bg-[#080808] p-3 text-[#f2f0eb]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submittingReview}
+                className="min-h-11 border border-[#f2f0eb] bg-[#f2f0eb] px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-[#080808] transition-colors hover:bg-transparent hover:text-[#f2f0eb] disabled:opacity-60"
+              >
+                {submittingReview ? 'Se publică...' : 'Publică recenzia'}
+              </button>
+            </form>
+          )}
+
+          {approvedReviews.length === 0 ? (
+            <div className="border border-[#262626] bg-[#0c0c0c] p-8 text-center font-mono text-xs uppercase tracking-wider text-[#9ca3af]">
+              Nu există recenzii publicate încă. Fii primul client care lasă feedback!
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {approvedReviews.slice(0, 6).map((rev) => {
+                const prod = products.find((p) => p.id === rev.productId);
+                return (
+                  <article
+                    key={rev.id}
+                    className="flex flex-col justify-between border border-[#262626] bg-[#0c0c0c] p-5"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-0.5 text-[#f2f0eb]">
+                          {Array.from({ length: 5 }).map((_, idx) => (
+                            <Star
+                              key={idx}
+                              className={`h-3.5 w-3.5 ${
+                                idx < rev.rating ? 'fill-current' : 'opacity-25'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          ))}
+                        </div>
+                        <span className="font-mono text-[10px] text-[#737373]">
+                          {new Date(rev.createdAt).toLocaleDateString('ro-RO')}
+                        </span>
+                      </div>
+                      <p className="mt-3 text-sm leading-relaxed text-[#e5e7eb]">
+                        „{rev.comment}”
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#1e1e1e] pt-3 font-mono text-[11px]">
+                      <span className="font-bold uppercase text-[#f2f0eb]">
+                        {rev.authorName}
+                      </span>
+                      {prod && (
+                        <Link
+                          href={`/product/${prod.slug}`}
+                          className="truncate uppercase text-[#9ca3af] hover:text-[#f2f0eb] hover:underline"
+                        >
+                          {prod.title} →
+                        </Link>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
