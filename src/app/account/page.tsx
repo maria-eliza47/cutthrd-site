@@ -189,7 +189,8 @@ export default function AccountPage() {
                           {order.easyboxName}
                         </p>
                         <p className="mt-1 text-[#9ca3af]">
-                          {order.easyboxCity}, {order.easyboxAddress}
+                          {order.easyboxCity}
+                          {order.easyboxAddress ? `, ${order.easyboxAddress}` : ''}
                         </p>
                       </>
                     )}

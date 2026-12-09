@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     const deliverySummary =
       order.deliveryMethod === 'courier_door'
         ? `Livrare la adresă (RO): ${order.deliveryAddress ?? ''}, ${order.deliveryCity ?? ''}, Jud. ${order.deliveryCounty ?? ''}${order.deliveryPostalCode ? `, CP ${order.deliveryPostalCode}` : ''}`
-        : `Sameday Easybox: ${order.easyboxName ?? ''} (${order.easyboxCity ?? ''}) — ${order.easyboxAddress ?? ''}`;
+        : `Sameday Easybox: ${order.easyboxName ?? ''} (${order.easyboxCity ?? ''})${order.easyboxAddress ? ` — ${order.easyboxAddress}` : ''}`;
 
     const itemsText = order.items
       .map((item) => `• ${item.title} (${item.size}) — ${item.priceRon} RON`)

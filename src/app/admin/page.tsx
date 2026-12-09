@@ -415,7 +415,7 @@ export default function AdminPage() {
     const destLine =
       o.deliveryMethod === 'courier_door'
         ? `Livrare la adresă (RO): ${o.deliveryAddress ?? ''}, ${o.deliveryCity ?? ''}, Jud. ${o.deliveryCounty ?? ''}${o.deliveryPostalCode ? `, CP ${o.deliveryPostalCode}` : ''}`
-        : `Sameday Easybox: ${o.easyboxName ?? ''} (${o.easyboxCity ?? ''}) - ${o.easyboxAddress ?? ''}`;
+        : `Sameday Easybox: ${o.easyboxName ?? ''} (${o.easyboxCity ?? ''})${o.easyboxAddress ? ` - ${o.easyboxAddress}` : ''}`;
 
     const contactLine =
       o.contactMethod === 'instagram' && o.instagramHandle
@@ -765,7 +765,8 @@ export default function AdminPage() {
                     ) : (
                       <p className="mt-2.5">
                         <strong className="text-[#f2f0eb]">Sameday Easybox:</strong>{' '}
-                        {o.easyboxName} ({o.easyboxCity}) — {o.easyboxAddress}
+                        {o.easyboxName} ({o.easyboxCity})
+                        {o.easyboxAddress ? ` — ${o.easyboxAddress}` : ''}
                       </p>
                     )}
                     <p className="mt-2 font-bold text-[#f2f0eb]">

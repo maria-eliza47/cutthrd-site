@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Box,
   CheckCircle2,
+  ExternalLink,
   Instagram,
   Lock,
   MessageCircle,
@@ -48,7 +49,7 @@ export default function CheckoutPage() {
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('easybox');
 
   // Easybox state
-  const [useCustomLocker, setUseCustomLocker] = useState(false);
+  const [easyboxMode, setEasyboxMode] = useState<'manual' | 'map'>('manual');
   const [selectedLocker, setSelectedLocker] = useState<EasyboxLocker>(
     ROMANIA_EASYBOX_LOCKERS[0]
   );
@@ -74,7 +75,7 @@ export default function CheckoutPage() {
   }, [currentUser]);
 
   const activeLocker = useMemo(() => {
-    if (useCustomLocker) {
+    if (easyboxMode === 'manual') {
       return {
         city: customCity.trim(),
         name: customLockerName.trim(),
@@ -87,7 +88,7 @@ export default function CheckoutPage() {
       address: selectedLocker.address,
     };
   }, [
-    useCustomLocker,
+    easyboxMode,
     customCity,
     customLockerName,
     customLockerAddress,
@@ -123,10 +124,10 @@ export default function CheckoutPage() {
 
     if (
       deliveryMethod === 'easybox' &&
-      useCustomLocker &&
-      (!activeLocker.city || !activeLocker.name || !activeLocker.address)
+      easyboxMode === 'manual' &&
+      (!activeLocker.city || !activeLocker.name)
     ) {
-      setError('Completează orașul, numele și adresa Easybox-ului dorit.');
+      setError('Completează orașul / județul și denumirea Easybox-ului dorit.');
       return;
     }
 
@@ -260,7 +261,7 @@ export default function CheckoutPage() {
               <span className="text-right text-[#f2f0eb]">
                 {confirmedOrder.deliveryMethod === 'courier_door'
                   ? `${confirmedOrder.deliveryAddress}, ${confirmedOrder.deliveryCity}, Jud. ${confirmedOrder.deliveryCounty}`
-                  : `${confirmedOrder.easyboxName} (${confirmedOrder.easyboxCity}) — ${confirmedOrder.easyboxAddress}`}
+                  : `${confirmedOrder.easyboxName} (${confirmedOrder.easyboxCity})${confirmedOrder.easyboxAddress ? ` — ${confirmedOrder.easyboxAddress}` : ''}`}
               </span>
             </div>
             <div className="flex justify-between border-t border-[#262626] pt-2 text-sm font-bold">
@@ -581,77 +582,127 @@ export default function CheckoutPage() {
             </fieldset>
 
             {deliveryMethod === 'easybox' ? (
-              <div>
-                {!useCustomLocker ? (
-                  <EasyboxMapPicker
-                    selectedLocker={selectedLocker}
-                    onSelectLocker={setSelectedLocker}
-                  />
-                ) : (
-                  <div className="space-y-3">
-                    <div>
-                      <label
-                        htmlFor="custom-eb-city"
-                        className="mb-1 block font-mono text-xs uppercase text-[#d1d5db]"
+              <div className="space-y-4">
+                {/* 2-tab selector: Manual (default) vs Map */}
+                <div
+                  role="tablist"
+                  aria-label="Mod alegere locker Easybox"
+                  className="grid grid-cols-2 gap-2"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={easyboxMode === 'manual'}
+                    onClick={() => setEasyboxMode('manual')}
+                    className={`min-h-10 border px-3 py-2 font-mono text-xs uppercase tracking-wider transition-colors ${
+                      easyboxMode === 'manual'
+                        ? 'border-[#f2f0eb] bg-[#f2f0eb] font-bold text-[#080808]'
+                        : 'border-[#2c2c2c] bg-[#080808] text-[#d1d5db] hover:border-[#606060]'
+                    }`}
+                  >
+                    Scrie Easybox-ul dorit
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={easyboxMode === 'map'}
+                    onClick={() => setEasyboxMode('map')}
+                    className={`min-h-10 border px-3 py-2 font-mono text-xs uppercase tracking-wider transition-colors ${
+                      easyboxMode === 'map'
+                        ? 'border-[#f2f0eb] bg-[#f2f0eb] font-bold text-[#080808]'
+                        : 'border-[#2c2c2c] bg-[#080808] text-[#d1d5db] hover:border-[#606060]'
+                    }`}
+                  >
+                    Hartă (lockere populare)
+                  </button>
+                </div>
+
+                {easyboxMode === 'manual' ? (
+                  <div className="space-y-4">
+                    <div className="flex flex-col gap-3 border border-[#2a2a2a] bg-[#121212] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-xs leading-relaxed text-[#d1d5db]">
+                        Nu știi numele exact al lockerului de lângă tine? Verifică-l pe harta oficială Sameday și completează-l mai jos.
+                      </p>
+                      <a
+                        href="https://sameday.ro/easybox/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 border border-[#f2f0eb] bg-[#080808] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#f2f0eb] hover:bg-[#f2f0eb] hover:text-[#080808]"
                       >
-                        Oraș / Județ <span aria-hidden="true">*</span>
-                      </label>
-                      <input
-                        id="custom-eb-city"
-                        type="text"
-                        required
-                        value={customCity}
-                        onChange={(e) => setCustomCity(e.target.value)}
-                        placeholder="ex. Brașov"
-                        className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
-                      />
+                        <span>Harta oficială Sameday Easybox</span>
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
                     </div>
-                    <div>
-                      <label
-                        htmlFor="custom-eb-name"
-                        className="mb-1 block font-mono text-xs uppercase text-[#d1d5db]"
-                      >
-                        Denumire Easybox <span aria-hidden="true">*</span>
-                      </label>
-                      <input
-                        id="custom-eb-name"
-                        type="text"
-                        required
-                        value={customLockerName}
-                        onChange={(e) => setCustomLockerName(e.target.value)}
-                        placeholder="ex. easybox Lidl Tractorul"
-                        className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
-                      />
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="custom-eb-city"
+                          className="mb-1 block font-mono text-xs uppercase text-[#d1d5db]"
+                        >
+                          Oraș / Județ <span aria-hidden="true">*</span>
+                        </label>
+                        <input
+                          id="custom-eb-city"
+                          type="text"
+                          required
+                          value={customCity}
+                          onChange={(e) => setCustomCity(e.target.value)}
+                          placeholder="ex. Târgu Jiu / București"
+                          className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="custom-eb-name"
+                          className="mb-1 block font-mono text-xs uppercase text-[#d1d5db]"
+                        >
+                          Denumire Easybox <span aria-hidden="true">*</span>
+                        </label>
+                        <input
+                          id="custom-eb-name"
+                          type="text"
+                          required
+                          value={customLockerName}
+                          onChange={(e) => setCustomLockerName(e.target.value)}
+                          placeholder="ex. easybox Lidl Victoriei"
+                          className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+                        />
+                      </div>
                     </div>
+
                     <div>
                       <label
                         htmlFor="custom-eb-address"
                         className="mb-1 block font-mono text-xs uppercase text-[#d1d5db]"
                       >
-                        Stradă / Repere <span aria-hidden="true">*</span>
+                        Stradă / Repere (opțional)
                       </label>
                       <input
                         id="custom-eb-address"
                         type="text"
-                        required
                         value={customLockerAddress}
                         onChange={(e) => setCustomLockerAddress(e.target.value)}
-                        placeholder="ex. Str. 13 Decembrie nr. 98"
+                        placeholder="ex. Str. Termocentralei nr. 10"
                         className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
                       />
                     </div>
                   </div>
+                ) : (
+                  <div>
+                    <EasyboxMapPicker
+                      selectedLocker={selectedLocker}
+                      onSelectLocker={setSelectedLocker}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setEasyboxMode('manual')}
+                      className="mt-3 font-mono text-xs uppercase tracking-wider text-[#d1d5db] underline hover:text-[#f2f0eb]"
+                    >
+                      Nu apare Easybox-ul tău pe hartă? Scrie-l direct manual →
+                    </button>
+                  </div>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => setUseCustomLocker((prev) => !prev)}
-                  className="mt-3 font-mono text-xs uppercase tracking-wider text-[#d1d5db] underline hover:text-[#f2f0eb]"
-                >
-                  {useCustomLocker
-                    ? '← Înapoi la harta Easybox'
-                    : 'Nu găsești un locker nou pe hartă? Introdu manual'}
-                </button>
               </div>
             ) : (
               <div className="space-y-4">
