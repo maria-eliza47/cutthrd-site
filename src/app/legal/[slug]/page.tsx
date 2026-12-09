@@ -11,7 +11,7 @@ const LEGAL_CONTENT: Record<
     sections: [
       {
         heading: '1. Brand & Contact Oficial',
-        body: 'Site-ul cutthrd.com este magazinul oficial al brandului independent CUTTHRD (piese vestimentare unicat 1 of 1 realizate manual). Pentru orice întrebări sau confirmări de rezervare ne puteți contacta pe Instagram DM @cutthrd.',
+        body: 'Acest site este magazinul oficial al brandului independent CUTTHRD (piese vestimentare unicat 1 of 1 realizate manual). Pentru orice întrebări sau confirmări de rezervare ne puteți contacta pe Instagram DM @cutthrd.',
       },
       {
         heading: '2. Produse Unicat (1 of 1)',

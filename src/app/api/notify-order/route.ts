@@ -42,7 +42,10 @@ export async function POST(req: NextRequest) {
     const igUrl = cleanIg ? `https://www.instagram.com/${cleanIg}/` : '';
     const waUrl = toWhatsAppUrl(order.customerPhone);
     const siteUrl = (
-      process.env.NEXT_PUBLIC_SITE_URL ?? 'https://cutthrd.com'
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : 'https://cutthrd-site.vercel.app')
     ).replace(/\/$/, '');
     const adminUrl = `${siteUrl}/admin`;
 

@@ -13,8 +13,15 @@ export const viewport: Viewport = {
   colorScheme: 'dark',
 };
 
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : 'https://cutthrd-site.vercel.app')
+).replace(/\/$/, '');
+
 export const metadata: Metadata = {
-  metadataBase: new URL('https://cutthrd.com'),
+  metadataBase: new URL(SITE_URL),
   title: 'CUTTHRD® — 1 of 1 Handmade & Reworked Streetwear',
   description:
     'Haine custom-made 1 of 1 realizate manual. Pictate, tăiate și reconstruite fără producție în serie. Livrare rapidă Sameday Easybox în toată România.',
@@ -22,7 +29,7 @@ export const metadata: Metadata = {
     title: 'CUTTHRD® — Destroy The Basic. Reworked For Impact.',
     description:
       'Piese vestimentare unicat 1 of 1 — hoodies, tops, jeans & caps realizate manual.',
-    url: 'https://cutthrd.com',
+    url: SITE_URL,
     siteName: 'CUTTHRD',
     type: 'website',
     images: [

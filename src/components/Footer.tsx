@@ -162,7 +162,7 @@ export function Footer() {
       </div>
 
       <div className="border-t border-[#1e1e1e] px-4 py-4 text-center font-mono text-[11px] uppercase tracking-widest text-[#737373]">
-        © {new Date().getFullYear()} CUTTHRD • NOT MADE FOR EVERYONE • cutthrd.com
+        © {new Date().getFullYear()} CUTTHRD • NOT MADE FOR EVERYONE • 1 OF 1 HANDMADE
       </div>
     </footer>
   );
