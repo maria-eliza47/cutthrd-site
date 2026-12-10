@@ -46,6 +46,13 @@ import type {
   Product,
 } from '@/lib/types';
 
+const TECHNIQUE_PREFS_KEY = 'cutthrd_technique_prefs_v1';
+
+interface TechniquePrefs {
+  presets: string[];
+  hidden: string[];
+}
+
 type AdminTab =
   | 'products'
   | 'orders'
@@ -112,6 +119,34 @@ export default function AdminPage() {
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
 
+  // Editable technique chips state
+  const [techPrefs, setTechPrefs] = useState<TechniquePrefs>({
+    presets: [...TECHNIQUE_SUGGESTIONS],
+    hidden: [],
+  });
+  const [customTechInput, setCustomTechInput] = useState('');
+  const [manageTechMode, setManageTechMode] = useState(false);
+  const [renamingTech, setRenamingTech] = useState<string | null>(null);
+  const [renameTechValue, setRenameTechValue] = useState('');
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(TECHNIQUE_PREFS_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<TechniquePrefs>;
+      if (Array.isArray(parsed.presets)) {
+        setTechPrefs({
+          presets: parsed.presets.filter((x): x is string => typeof x === 'string' && x.trim().length > 0),
+          hidden: Array.isArray(parsed.hidden)
+            ? parsed.hidden.filter((x): x is string => typeof x === 'string')
+            : [],
+        });
+      }
+    } catch {
+      // Ignore malformed localStorage
+    }
+  }, []);
+
   // Gallery upload state
   const [galImage, setGalImage] = useState('');
   const [galCaption, setGalCaption] = useState('');
@@ -157,6 +192,40 @@ export default function AdminPage() {
         p.category.toLowerCase().includes(q)
     );
   }, [products, prodSearch]);
+
+  const availableTechniques = useMemo(() => {
+    const result: string[] = [];
+    const seen = new Set<string>();
+    const hiddenSet = new Set(techPrefs.hidden.map((h) => h.toLowerCase()));
+
+    for (const preset of techPrefs.presets) {
+      const clean = preset.trim();
+      const key = clean.toLowerCase();
+      if (!clean || seen.has(key) || hiddenSet.has(key)) continue;
+      seen.add(key);
+      result.push(clean);
+    }
+
+    for (const prod of products) {
+      for (const tech of prod.techniques) {
+        const clean = tech.trim();
+        const key = clean.toLowerCase();
+        if (!clean || seen.has(key) || hiddenSet.has(key)) continue;
+        seen.add(key);
+        result.push(clean);
+      }
+    }
+
+    for (const tech of form.techniques) {
+      const clean = tech.trim();
+      const key = clean.toLowerCase();
+      if (!clean || seen.has(key) || hiddenSet.has(key)) continue;
+      seen.add(key);
+      result.push(clean);
+    }
+
+    return result;
+  }, [techPrefs, products, form.techniques]);
 
   const statusBadge =
     supabaseStatus === 'connected' ? (
@@ -208,6 +277,10 @@ export default function AdminPage() {
   const openNewProductModal = () => {
     setEditingProductId(null);
     setForm(EMPTY_FORM);
+    setCustomTechInput('');
+    setManageTechMode(false);
+    setRenamingTech(null);
+    setRenameTechValue('');
     setProductModalOpen(true);
   };
 
@@ -226,6 +299,10 @@ export default function AdminPage() {
       images: p.images,
       stock: p.stock,
     });
+    setCustomTechInput('');
+    setManageTechMode(false);
+    setRenamingTech(null);
+    setRenameTechValue('');
     setProductModalOpen(true);
   };
 
@@ -256,13 +333,110 @@ export default function AdminPage() {
     }
   };
 
+  const persistTechPrefs = (next: TechniquePrefs) => {
+    setTechPrefs(next);
+    try {
+      window.localStorage.setItem(TECHNIQUE_PREFS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
   const toggleTechnique = (tech: string) => {
+    const key = tech.toLowerCase();
     setForm((prev) => ({
       ...prev,
-      techniques: prev.techniques.includes(tech)
-        ? prev.techniques.filter((t) => t !== tech)
+      techniques: prev.techniques.some((t) => t.toLowerCase() === key)
+        ? prev.techniques.filter((t) => t.toLowerCase() !== key)
         : [...prev.techniques, tech],
     }));
+  };
+
+  const handleAddCustomTechnique = () => {
+    const clean = customTechInput.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+
+    const alreadyInPresets = techPrefs.presets.some(
+      (p) => p.toLowerCase() === key
+    );
+    const nextPresets = alreadyInPresets
+      ? techPrefs.presets
+      : [...techPrefs.presets, clean];
+    const nextHidden = techPrefs.hidden.filter((h) => h.toLowerCase() !== key);
+
+    persistTechPrefs({ presets: nextPresets, hidden: nextHidden });
+
+    setForm((prev) => ({
+      ...prev,
+      techniques: prev.techniques.some((t) => t.toLowerCase() === key)
+        ? prev.techniques
+        : [...prev.techniques, clean],
+    }));
+    setCustomTechInput('');
+  };
+
+  const handleRenameTechnique = (oldTech: string, nextRaw: string) => {
+    const nextClean = nextRaw.trim();
+    setRenamingTech(null);
+    setRenameTechValue('');
+    if (!nextClean || nextClean === oldTech) return;
+
+    const oldKey = oldTech.toLowerCase();
+    const nextKey = nextClean.toLowerCase();
+
+    const baseList = availableTechniques.map((t) =>
+      t.toLowerCase() === oldKey ? nextClean : t
+    );
+    const dedupedPresets: string[] = [];
+    const seen = new Set<string>();
+    for (const t of baseList) {
+      const k = t.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      dedupedPresets.push(t);
+    }
+
+    const nextHidden = techPrefs.hidden.filter((h) => h.toLowerCase() !== nextKey);
+    if (oldKey !== nextKey && !nextHidden.includes(oldKey)) {
+      nextHidden.push(oldKey);
+    }
+
+    persistTechPrefs({ presets: dedupedPresets, hidden: nextHidden });
+
+    setForm((prev) => ({
+      ...prev,
+      techniques: Array.from(
+        new Set(
+          prev.techniques.map((t) => (t.toLowerCase() === oldKey ? nextClean : t))
+        )
+      ),
+    }));
+  };
+
+  const handleDeleteTechnique = (tech: string) => {
+    const key = tech.toLowerCase();
+    const nextPresets = techPrefs.presets.filter((p) => p.toLowerCase() !== key);
+    const nextHidden = techPrefs.hidden.includes(key)
+      ? techPrefs.hidden
+      : [...techPrefs.hidden, key];
+    persistTechPrefs({ presets: nextPresets, hidden: nextHidden });
+
+    setForm((prev) => ({
+      ...prev,
+      techniques: prev.techniques.filter((t) => t.toLowerCase() !== key),
+    }));
+    if (renamingTech?.toLowerCase() === key) {
+      setRenamingTech(null);
+      setRenameTechValue('');
+    }
+  };
+
+  const handleResetDefaultTechniques = () => {
+    persistTechPrefs({ presets: [...TECHNIQUE_SUGGESTIONS], hidden: [] });
+    setRenamingTech(null);
+    setRenameTechValue('');
+    showToast('Lista de tehnici a revenit la valorile inițiale.');
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -1931,12 +2105,115 @@ export default function AdminPage() {
           </div>
 
           <div>
-            <span className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]">
-              Tehnici & detalii (apasă pentru selectare)
-            </span>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-xs uppercase text-[#d1d5db]">
+                Tehnici & detalii (apasă pentru selectare)
+              </span>
+              <div className="flex items-center gap-2">
+                {manageTechMode && (
+                  <button
+                    type="button"
+                    onClick={handleResetDefaultTechniques}
+                    className="font-mono text-[10px] uppercase text-[#9ca3af] underline hover:text-[#f2f0eb]"
+                  >
+                    Resetează implicite
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManageTechMode((prev) => !prev);
+                    setRenamingTech(null);
+                    setRenameTechValue('');
+                  }}
+                  className={`inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${
+                    manageTechMode
+                      ? 'border-[#f2f0eb] bg-[#f2f0eb] font-bold text-[#080808]'
+                      : 'border-[#333333] bg-[#141414] text-[#d1d5db] hover:border-[#f2f0eb]'
+                  }`}
+                >
+                  <Edit3 className="h-3 w-3" aria-hidden="true" />
+                  {manageTechMode ? 'Gata' : 'Editează lista'}
+                </button>
+              </div>
+            </div>
+
             <div className="flex flex-wrap gap-1.5">
-              {TECHNIQUE_SUGGESTIONS.map((tech) => {
-                const active = form.techniques.includes(tech);
+              {availableTechniques.map((tech) => {
+                const active = form.techniques.some(
+                  (t) => t.toLowerCase() === tech.toLowerCase()
+                );
+                const isRenamingThis = renamingTech === tech;
+
+                if (manageTechMode && isRenamingThis) {
+                  return (
+                    <div
+                      key={tech}
+                      className="inline-flex items-center border border-[#f2f0eb] bg-[#080808]"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={renameTechValue}
+                        onChange={(e) => setRenameTechValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleRenameTechnique(tech, renameTechValue);
+                          } else if (e.key === 'Escape') {
+                            setRenamingTech(null);
+                            setRenameTechValue('');
+                          }
+                        }}
+                        aria-label={`Redenumește ${tech}`}
+                        className="w-32 bg-transparent px-2 py-1 font-mono text-[11px] uppercase text-[#f2f0eb] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRenameTechnique(tech, renameTechValue)}
+                        aria-label="Salvează denumirea"
+                        className="flex h-7 w-7 items-center justify-center border-l border-[#303030] bg-[#f2f0eb] text-[#080808]"
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                }
+
+                if (manageTechMode) {
+                  return (
+                    <div
+                      key={tech}
+                      className={`inline-flex items-center border font-mono text-[11px] uppercase ${
+                        active
+                          ? 'border-[#f2f0eb] bg-[#1f1f1f] text-[#f2f0eb]'
+                          : 'border-[#303030] bg-[#141414] text-[#d1d5db]'
+                      }`}
+                    >
+                      <span className="px-2.5 py-1">{tech}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRenamingTech(tech);
+                          setRenameTechValue(tech);
+                        }}
+                        aria-label={`Redenumește ${tech}`}
+                        className="border-l border-[#303030] p-1.5 text-[#d1d5db] hover:text-[#f2f0eb]"
+                      >
+                        <Edit3 className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTechnique(tech)}
+                        aria-label={`Șterge ${tech}`}
+                        className="border-l border-[#303030] p-1.5 text-[#f87171] hover:bg-[#2a1212]"
+                      >
+                        <X className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                }
+
                 return (
                   <button
                     key={tech}
@@ -1952,6 +2229,31 @@ export default function AdminPage() {
                   </button>
                 );
               })}
+            </div>
+
+            <div className="mt-2.5 flex gap-2">
+              <input
+                type="text"
+                value={customTechInput}
+                onChange={(e) => setCustomTechInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddCustomTechnique();
+                  }
+                }}
+                placeholder="Adaugă tehnică nouă (ex. bleached, lace-up, studded)..."
+                aria-label="Adaugă tehnică nouă"
+                className="min-h-9 flex-1 border border-[#303030] bg-[#080808] px-3 font-mono text-xs text-[#f2f0eb] placeholder:text-[#6b7280]"
+              />
+              <button
+                type="button"
+                onClick={handleAddCustomTechnique}
+                className="inline-flex min-h-9 items-center gap-1 border border-[#404040] bg-[#141414] px-3 font-mono text-[11px] font-bold uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Adaugă
+              </button>
             </div>
           </div>
 
