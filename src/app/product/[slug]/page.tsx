@@ -133,9 +133,9 @@ export default function ProductDetailPage({
       {/* Main Product Grid */}
       <div className="grid items-start gap-8 lg:grid-cols-12">
         {/* Left: Gallery */}
-        <div className="lg:col-span-6">
-          <div className="mx-auto w-full max-w-[min(480px,54dvh)]">
-            <div className="relative aspect-[4/5] overflow-hidden border border-[#262626] bg-[#111111]">
+        <div className="lg:col-span-5">
+          <div className="mx-auto w-full max-w-[390px]">
+            <div className="relative flex aspect-[4/5] max-h-[470px] w-full items-center justify-center overflow-hidden border border-[#262626] bg-[#0a0a0a]">
               <button
                 type="button"
                 onClick={() => setZoomOpen(true)}
@@ -146,7 +146,7 @@ export default function ProductDetailPage({
                   src={activeImage}
                   alt={product.title}
                   fetchPriority="high"
-                  className={`h-full w-full object-cover ${
+                  className={`h-full w-full object-contain ${
                     isSoldOut ? 'opacity-65 grayscale-[35%]' : ''
                   }`}
                 />
@@ -204,7 +204,7 @@ export default function ProductDetailPage({
             </div>
 
             {images.length > 1 && (
-              <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-4 sm:gap-2.5">
+              <div className="mt-3 grid grid-cols-5 gap-2">
                 {images.map((img, i) => (
                   <button
                     key={`${img}-${i}`}
@@ -230,7 +230,7 @@ export default function ProductDetailPage({
         </div>
 
         {/* Right: Info & Actions */}
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-7">
           <div className="border border-[#262626] bg-[#0c0c0c] p-6">
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
               {CATEGORY_LABELS[product.category]} • HANDMADE BY CUTTHRD
