@@ -119,9 +119,11 @@ export default function RootLayout({
       <body className="flex min-h-dvh flex-col bg-[#080808] text-[#f2f0eb] antialiased">
         <StoreProvider>
           <Navbar />
-          <SideChains />
-          <main className="relative z-20 flex-1">{children}</main>
-          <Footer />
+          <div className="relative flex flex-1 flex-col overflow-x-clip">
+            <SideChains />
+            <main className="flex-1">{children}</main>
+            <Footer />
+          </div>
           <CartDrawer />
           <MenuDrawer />
           <AuthModal />
