@@ -116,9 +116,9 @@ export default function ProductDetailPage({
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
       {/* Breadcrumb */}
-      <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-[#9ca3af]">
+      <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-[#9ca3af]">
         <Link href="/" className="hover:text-[#f2f0eb]">
           Shop
         </Link>
@@ -131,97 +131,106 @@ export default function ProductDetailPage({
       </nav>
 
       {/* Main Product Grid */}
-      <div className="grid gap-8 lg:grid-cols-12">
+      <div className="grid items-start gap-8 lg:grid-cols-12">
         {/* Left: Gallery */}
-        <div className="lg:col-span-7">
-          <div className="relative aspect-[4/5] overflow-hidden border border-[#262626] bg-[#111111]">
-            <img
-              src={activeImage}
-              alt={product.title}
-              fetchPriority="high"
-              className={`h-full w-full object-cover ${
-                isSoldOut ? 'opacity-65 grayscale-[35%]' : ''
-              }`}
-            />
+        <div className="lg:col-span-6">
+          <div className="mx-auto w-full max-w-[min(480px,54dvh)]">
+            <div className="relative aspect-[4/5] overflow-hidden border border-[#262626] bg-[#111111]">
+              <button
+                type="button"
+                onClick={() => setZoomOpen(true)}
+                aria-label={`Mărește imaginea: ${product.title}`}
+                className="block h-full w-full cursor-zoom-in"
+              >
+                <img
+                  src={activeImage}
+                  alt={product.title}
+                  fetchPriority="high"
+                  className={`h-full w-full object-cover ${
+                    isSoldOut ? 'opacity-65 grayscale-[35%]' : ''
+                  }`}
+                />
+              </button>
+
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedImageIdx((prev) => (prev - 1 + images.length) % images.length)
+                    }
+                    aria-label="Imaginea anterioară"
+                    className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center border border-[#404040] bg-[#080808]/85 text-[#f2f0eb] hover:border-[#f2f0eb]"
+                  >
+                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedImageIdx((prev) => (prev + 1) % images.length)
+                    }
+                    aria-label="Imaginea următoare"
+                    className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center border border-[#404040] bg-[#080808]/85 text-[#f2f0eb] hover:border-[#f2f0eb]"
+                  >
+                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                  <span className="pointer-events-none absolute bottom-3 left-3 border border-[#404040] bg-[#080808]/85 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-[#f2f0eb]">
+                    {selectedImageIdx + 1} / {images.length}
+                  </span>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setZoomOpen(true)}
+                aria-label="Mărește imaginea"
+                className="absolute bottom-3 right-3 flex h-10 items-center gap-1.5 border border-[#404040] bg-[#080808]/85 px-3 font-mono text-[11px] uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
+              >
+                <ZoomIn className="h-4 w-4" aria-hidden="true" />
+                Zoom
+              </button>
+
+              <div className="pointer-events-none absolute left-3 top-3">
+                {isSoldOut ? (
+                  <span className="border border-[#ef4444]/60 bg-[#080808]/90 px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-[#f87171]">
+                    SOLD OUT — ARHIVĂ 1 OF 1
+                  </span>
+                ) : (
+                  <span className="border border-[#f2f0eb]/60 bg-[#080808]/90 px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
+                    1 OF 1 • DISPONIBIL
+                  </span>
+                )}
+              </div>
+            </div>
 
             {images.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedImageIdx((prev) => (prev - 1 + images.length) % images.length)
-                  }
-                  aria-label="Imaginea anterioară"
-                  className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center border border-[#404040] bg-[#080808]/85 text-[#f2f0eb] hover:border-[#f2f0eb]"
-                >
-                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedImageIdx((prev) => (prev + 1) % images.length)
-                  }
-                  aria-label="Imaginea următoare"
-                  className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center border border-[#404040] bg-[#080808]/85 text-[#f2f0eb] hover:border-[#f2f0eb]"
-                >
-                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                </button>
-                <span className="pointer-events-none absolute bottom-3 left-3 border border-[#404040] bg-[#080808]/85 px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-[#f2f0eb]">
-                  {selectedImageIdx + 1} / {images.length}
-                </span>
-              </>
+              <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-4 sm:gap-2.5">
+                {images.map((img, i) => (
+                  <button
+                    key={`${img}-${i}`}
+                    type="button"
+                    onClick={() => setSelectedImageIdx(i)}
+                    aria-label={`Imaginea ${i + 1}`}
+                    className={`aspect-[4/5] overflow-hidden border transition-colors ${
+                      selectedImageIdx === i
+                        ? 'border-[#f2f0eb]'
+                        : 'border-[#262626] opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={img}
+                      alt={`${product.title} miniatură ${i + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
             )}
-
-            <button
-              type="button"
-              onClick={() => setZoomOpen(true)}
-              aria-label="Mărește imaginea"
-              className="absolute bottom-3 right-3 flex h-10 items-center gap-1.5 border border-[#404040] bg-[#080808]/85 px-3 font-mono text-[11px] uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
-            >
-              <ZoomIn className="h-4 w-4" aria-hidden="true" />
-              Zoom
-            </button>
-
-            <div className="absolute left-3 top-3">
-              {isSoldOut ? (
-                <span className="border border-[#ef4444]/60 bg-[#080808]/90 px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-[#f87171]">
-                  SOLD OUT — ARHIVĂ 1 OF 1
-                </span>
-              ) : (
-                <span className="border border-[#f2f0eb]/60 bg-[#080808]/90 px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
-                  1 OF 1 • DISPONIBIL
-                </span>
-              )}
-            </div>
           </div>
-
-          {images.length > 1 && (
-            <div className="mt-3 grid grid-cols-4 gap-3">
-              {images.map((img, i) => (
-                <button
-                  key={`${img}-${i}`}
-                  type="button"
-                  onClick={() => setSelectedImageIdx(i)}
-                  aria-label={`Imaginea ${i + 1}`}
-                  className={`aspect-[4/5] overflow-hidden border transition-colors ${
-                    selectedImageIdx === i
-                      ? 'border-[#f2f0eb]'
-                      : 'border-[#262626] opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <img
-                    src={img}
-                    alt={`${product.title} miniatură ${i + 1}`}
-                    className="h-full w-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Right: Info & Actions */}
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-6">
           <div className="border border-[#262626] bg-[#0c0c0c] p-6">
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#9ca3af]">
               {CATEGORY_LABELS[product.category]} • HANDMADE BY CUTTHRD
