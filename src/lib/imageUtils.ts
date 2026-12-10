@@ -66,9 +66,31 @@ export function isVideoFile(file: File): boolean {
 export function isVideoUrl(url: string): boolean {
   const clean = url.trim().toLowerCase();
   if (!clean) return false;
-  if (clean.startsWith('data:video/') || clean.startsWith('blob:')) return true;
+  if (
+    clean.startsWith('data:video/') ||
+    clean.startsWith('blob:') ||
+    clean.includes('/video/upload/')
+  ) {
+    return true;
+  }
   const withoutQueryOrHash = clean.split(/[?#]/)[0] ?? '';
   return VIDEO_EXT_REGEX.test(withoutQueryOrHash);
+}
+
+export function getVideoPosterUrl(url: string): string | undefined {
+  const cleanNoHash = url.trim().split('#')[0] ?? '';
+  const marker = '/video/upload/';
+  const idx = cleanNoHash.indexOf(marker);
+  if (!cleanNoHash.includes('res.cloudinary.com') || idx === -1) {
+    return undefined;
+  }
+  const prefix = cleanNoHash.slice(0, idx + marker.length);
+  let rest = cleanNoHash.slice(idx + marker.length);
+  if (!/^v\d+\//.test(rest) && /^[a-z0-9_,]+\//.test(rest)) {
+    rest = rest.replace(/^[^/]+\//, '');
+  }
+  rest = rest.replace(/\.[a-z0-9]+(?:\?.*)?$/i, '') + '.jpg';
+  return `${prefix}so_0,f_jpg,q_auto/${rest}`;
 }
 
 export function slugify(input: string): string {

@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
-import { isVideoUrl } from '@/lib/imageUtils';
+import { getVideoPosterUrl, isVideoUrl } from '@/lib/imageUtils';
 import { ProductCard } from '@/components/ProductCard';
 import type { CategoryFilter } from '@/lib/types';
 
@@ -368,13 +368,23 @@ function HomeContent() {
                 >
                   {isVideo ? (
                     <>
-                      <video
-                        src={item.image.includes('#') ? item.image : `${item.image}#t=0.001`}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        className="h-full w-full bg-[#060606] object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
+                      {(() => {
+                        const poster = getVideoPosterUrl(item.image);
+                        return (
+                          <video
+                            src={
+                              poster || item.image.includes('#')
+                                ? item.image
+                                : `${item.image}#t=0.001`
+                            }
+                            poster={poster}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="h-full w-full bg-[#060606] object-cover transition-transform duration-500 group-hover:scale-105"
+                          />
+                        );
+                      })()}
                       <span className="absolute right-2 top-2 inline-flex items-center gap-1 border border-white/25 bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#f2f0eb]">
                         <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
                         Video

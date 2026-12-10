@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
-import { isVideoUrl } from '@/lib/imageUtils';
+import { getVideoPosterUrl, isVideoUrl } from '@/lib/imageUtils';
 import { ModalDialog } from '@/components/ModalDialog';
 import type { EventMediaItem, EventStatus } from '@/lib/types';
 
@@ -174,17 +174,23 @@ export default function EventsPage() {
                       >
                         {isVideo ? (
                           <>
-                            <video
-                              src={
-                                item.url.includes('#')
-                                  ? item.url
-                                  : `${item.url}#t=0.001`
-                              }
-                              muted
-                              playsInline
-                              preload="metadata"
-                              className="aspect-[4/5] w-full bg-[#060606] object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                            />
+                            {(() => {
+                              const poster = getVideoPosterUrl(item.url);
+                              return (
+                                <video
+                                  src={
+                                    poster || item.url.includes('#')
+                                      ? item.url
+                                      : `${item.url}#t=0.001`
+                                  }
+                                  poster={poster}
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                  className="aspect-[4/5] w-full bg-[#060606] object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                                />
+                              );
+                            })()}
                             <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 border border-white/25 bg-black/80 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#f2f0eb]">
                               <Play className="h-3 w-3 fill-current" aria-hidden="true" />
                               Video

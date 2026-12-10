@@ -7,7 +7,8 @@ import {
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
-const MAX_VIDEO_BYTES = 45 * 1024 * 1024;
+const MAX_CLOUDINARY_VIDEO_BYTES = 100 * 1024 * 1024;
+const MAX_SUPABASE_VIDEO_BYTES = 45 * 1024 * 1024;
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
@@ -31,17 +32,99 @@ export async function uploadMediaAsset(
   useCloudStorage: boolean
 ): Promise<{ url: string; mediaType: 'image' | 'video' }> {
   if (isVideoFile(file)) {
-    if (file.size > MAX_VIDEO_BYTES) {
-      throw new Error(
-        'Videoclipul depășește limita de 45 MB. Încearcă un clip mai scurt sau comprimat.'
-      );
-    }
-
     if (!supabase || !useCloudStorage) {
+      if (file.size > MAX_CLOUDINARY_VIDEO_BYTES) {
+        throw new Error(
+          'Videoclipul depășește limita de 100 MB. Taie-l la ~1–2 minute sau comprimă-l ușor.'
+        );
+      }
       return {
         url: URL.createObjectURL(file),
         mediaType: 'video',
       };
+    }
+
+    if (file.size > MAX_CLOUDINARY_VIDEO_BYTES) {
+      throw new Error(
+        'Videoclipul depășește limita de 100 MB. Taie-l la ~1–2 minute sau comprimă-l ușor.'
+      );
+    }
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+
+    if (accessToken) {
+      const signRes = await fetch('/api/cloudinary-sign', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ folder }),
+      });
+
+      if (signRes.status === 401 || signRes.status === 403) {
+        const errBody = (await signRes.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+        throw new Error(
+          errBody?.error ?? 'Autentificarea de admin este necesară pentru upload video.'
+        );
+      }
+
+      if (signRes.ok) {
+        const signData = (await signRes.json()) as {
+          configured?: boolean;
+          cloudName: string;
+          apiKey: string;
+          timestamp: number;
+          folder: string;
+          signature: string;
+        };
+
+        if (signData.configured) {
+          const formData = new FormData();
+          formData.append('file', file);
+          formData.append('api_key', signData.apiKey);
+          formData.append('timestamp', String(signData.timestamp));
+          formData.append('signature', signData.signature);
+          formData.append('folder', signData.folder);
+
+          const uploadRes = await fetch(
+            `https://api.cloudinary.com/v1_1/${signData.cloudName}/video/upload`,
+            {
+              method: 'POST',
+              body: formData,
+            }
+          );
+
+          const uploadJson = (await uploadRes.json().catch(() => null)) as
+            | { secure_url?: string; error?: { message?: string } }
+            | null;
+
+          if (!uploadRes.ok || !uploadJson?.secure_url) {
+            throw new Error(
+              `Upload Cloudinary eșuat: ${uploadJson?.error?.message ?? uploadRes.statusText}`
+            );
+          }
+
+          const optimizedUrl = uploadJson.secure_url
+            .replace('/video/upload/', '/video/upload/f_mp4,q_auto/')
+            .replace(/\.[a-z0-9]+$/i, '.mp4');
+
+          return {
+            url: optimizedUrl,
+            mediaType: 'video',
+          };
+        }
+      }
+    }
+
+    // Fallback: Supabase Storage (when Cloudinary keys are not configured in Vercel yet)
+    if (file.size > MAX_SUPABASE_VIDEO_BYTES) {
+      throw new Error(
+        'Videoclipul depășește 45 MB (limita Supabase). Activează cheile Cloudinary în Vercel pentru clipuri până la 100 MB (~1–2 min).'
+      );
     }
 
     const rawExt = file.name.split('.').pop()?.toLowerCase() ?? '';

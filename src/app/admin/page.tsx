@@ -30,7 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
-import { isVideoUrl, slugify } from '@/lib/imageUtils';
+import { getVideoPosterUrl, isVideoUrl, slugify } from '@/lib/imageUtils';
 import {
   CATEGORY_LABELS,
   TECHNIQUE_SUGGESTIONS,
@@ -738,7 +738,7 @@ export default function AdminPage() {
                 htmlFor="gal-file"
                 className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
               >
-                Selectează poză sau video (MP4/MOV, max 45 MB)
+                Selectează poză sau video (MP4/MOV, până la 100 MB ~ 1–2 min)
               </label>
               <input
                 id="gal-file"
@@ -764,7 +764,7 @@ export default function AdminPage() {
               />
               {uploadingGal && (
                 <p className="mt-1 font-mono text-xs text-[#9ca3af]">
-                  Se încarcă fișierul...
+                  Se încarcă fișierul... (pentru videoclipuri de ~1 min poate dura 10–30 secunde)
                 </p>
               )}
               {galImage &&
@@ -859,13 +859,23 @@ export default function AdminPage() {
                 >
                   {isVideo ? (
                     <div className="relative">
-                      <video
-                        src={g.image.includes('#') ? g.image : `${g.image}#t=0.001`}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        className="aspect-[4/5] w-full bg-[#060606] object-cover"
-                      />
+                      {(() => {
+                        const poster = getVideoPosterUrl(g.image);
+                        return (
+                          <video
+                            src={
+                              poster || g.image.includes('#')
+                                ? g.image
+                                : `${g.image}#t=0.001`
+                            }
+                            poster={poster}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="aspect-[4/5] w-full bg-[#060606] object-cover"
+                          />
+                        );
+                      })()}
                       <span className="absolute left-2 top-2 inline-flex items-center gap-1 border border-white/25 bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#f2f0eb]">
                         <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
                         Video
@@ -1070,7 +1080,7 @@ export default function AdminPage() {
                 htmlFor="ev-files"
                 className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
               >
-                Poze & Videoclipuri (poți selecta mai multe, video max 45 MB)
+                Poze & Videoclipuri (poți selecta mai multe, video până la 100 MB ~ 1–2 min)
               </label>
               <input
                 id="ev-files"
@@ -1101,7 +1111,7 @@ export default function AdminPage() {
               />
               {uploadingEvMedia && (
                 <p className="mt-1 font-mono text-xs text-[#9ca3af]">
-                  Se încarcă pozele / clipurile...
+                  Se încarcă pozele / clipurile... (pentru videoclipuri de ~1 min poate dura 10–30 secunde)
                 </p>
               )}
 
@@ -1113,17 +1123,23 @@ export default function AdminPage() {
                       className="group relative border border-[#333333] bg-[#080808]"
                     >
                       {item.type === 'video' ? (
-                        <video
-                          src={
-                            item.url.includes('#')
-                              ? item.url
-                              : `${item.url}#t=0.001`
-                          }
-                          muted
-                          playsInline
-                          preload="metadata"
-                          className="aspect-square w-full bg-[#060606] object-cover"
-                        />
+                        (() => {
+                          const poster = getVideoPosterUrl(item.url);
+                          return (
+                            <video
+                              src={
+                                poster || item.url.includes('#')
+                                  ? item.url
+                                  : `${item.url}#t=0.001`
+                              }
+                              poster={poster}
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="aspect-square w-full bg-[#060606] object-cover"
+                            />
+                          );
+                        })()
                       ) : (
                         <img
                           src={item.url}
@@ -1222,17 +1238,23 @@ export default function AdminPage() {
                       {cover ? (
                         cover.type === 'video' ? (
                           <div className="relative h-20 w-16 shrink-0 border border-[#262626] bg-[#060606]">
-                            <video
-                              src={
-                                cover.url.includes('#')
-                                  ? cover.url
-                                  : `${cover.url}#t=0.001`
-                              }
-                              muted
-                              playsInline
-                              preload="metadata"
-                              className="h-full w-full object-cover"
-                            />
+                            {(() => {
+                              const poster = getVideoPosterUrl(cover.url);
+                              return (
+                                <video
+                                  src={
+                                    poster || cover.url.includes('#')
+                                      ? cover.url
+                                      : `${cover.url}#t=0.001`
+                                  }
+                                  poster={poster}
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                  className="h-full w-full object-cover"
+                                />
+                              );
+                            })()}
                             <Film
                               className="absolute bottom-1 right-1 h-3.5 w-3.5 text-[#f2f0eb]"
                               aria-hidden="true"
