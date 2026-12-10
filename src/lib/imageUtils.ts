@@ -56,6 +56,21 @@ export async function compressImageFile(
   });
 }
 
+const VIDEO_EXT_REGEX = /\.(mp4|webm|mov|m4v|ogv)$/i;
+
+export function isVideoFile(file: File): boolean {
+  if (file.type.toLowerCase().startsWith('video/')) return true;
+  return VIDEO_EXT_REGEX.test(file.name.trim());
+}
+
+export function isVideoUrl(url: string): boolean {
+  const clean = url.trim().toLowerCase();
+  if (!clean) return false;
+  if (clean.startsWith('data:video/') || clean.startsWith('blob:')) return true;
+  const withoutQueryOrHash = clean.split(/[?#]/)[0] ?? '';
+  return VIDEO_EXT_REGEX.test(withoutQueryOrHash);
+}
+
 export function slugify(input: string): string {
   return input
     .toLowerCase()

@@ -45,6 +45,25 @@ export interface GalleryItem {
   createdAt: string;
 }
 
+export type EventStatus = 'upcoming' | 'past';
+
+export interface EventMediaItem {
+  url: string;
+  type: 'image' | 'video';
+  caption?: string;
+}
+
+export interface BrandEvent {
+  id: string;
+  title: string;
+  eventDate: string;
+  location: string;
+  status: EventStatus;
+  description: string;
+  media: EventMediaItem[];
+  createdAt: string;
+}
+
 export type OrderStatus =
   | 'pending_confirmation'
   | 'paid'

@@ -52,13 +52,25 @@ create table if not exists public.products (
   created_at timestamptz not null default now()
 );
 
--- 3. Galerie / Lookbook
+-- 3. Galerie / Lookbook (foto & video)
 create table if not exists public.gallery_items (
   id uuid primary key default gen_random_uuid(),
   image text not null,
   caption text not null,
   tag text not null default 'LOOKBOOK',
   product_slug text,
+  created_at timestamptz not null default now()
+);
+
+-- 3b. Events (târguri, pop-ups, clipuri & fotografii)
+create table if not exists public.events (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  event_date text not null,
+  location text not null default '',
+  status text not null default 'upcoming' check (status in ('upcoming', 'past')),
+  description text not null default '',
+  media jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
 
@@ -136,6 +148,7 @@ create table if not exists public.store_settings (
 alter table public.admin_users enable row level security;
 alter table public.products enable row level security;
 alter table public.gallery_items enable row level security;
+alter table public.events enable row level security;
 alter table public.orders enable row level security;
 alter table public.reviews enable row level security;
 alter table public.favorites enable row level security;
@@ -143,9 +156,9 @@ alter table public.store_settings enable row level security;
 
 -- Permisiuni explicite pentru rolurile anon și authenticated (necesare în proiectele noi Supabase)
 grant usage on schema public to anon, authenticated;
-grant select on public.products, public.gallery_items, public.reviews, public.store_settings to anon, authenticated;
+grant select on public.products, public.gallery_items, public.events, public.reviews, public.store_settings to anon, authenticated;
 grant insert on public.reviews to anon, authenticated;
-grant select, insert, update, delete on public.products, public.gallery_items, public.orders, public.reviews, public.favorites, public.store_settings, public.admin_users to authenticated;
+grant select, insert, update, delete on public.products, public.gallery_items, public.events, public.orders, public.reviews, public.favorites, public.store_settings, public.admin_users to authenticated;
 
 -- Admin Users: utilizatorul își poate verifica propriul email; adminii gestionează echipa
 drop policy if exists "Users check own admin status" on public.admin_users;
@@ -169,6 +182,13 @@ create policy "Public read gallery" on public.gallery_items for select using (tr
 
 drop policy if exists "Admin write gallery" on public.gallery_items;
 create policy "Admin write gallery" on public.gallery_items for all using (public.is_cutthrd_admin()) with check (public.is_cutthrd_admin());
+
+-- Events: oricine vede, DOAR adminii modifică
+drop policy if exists "Public read events" on public.events;
+create policy "Public read events" on public.events for select using (true);
+
+drop policy if exists "Admin write events" on public.events;
+create policy "Admin write events" on public.events for all using (public.is_cutthrd_admin()) with check (public.is_cutthrd_admin());
 
 -- Recenzii
 drop policy if exists "Public read approved reviews" on public.reviews;

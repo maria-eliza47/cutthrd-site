@@ -2,8 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, Play, X } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
+import { isVideoUrl } from '@/lib/imageUtils';
 import { ModalDialog } from '@/components/ModalDialog';
 import type { GalleryItem } from '@/lib/types';
 
@@ -32,7 +33,7 @@ export default function GalleryPage() {
           CUTTHRD Gallery
         </h1>
         <p className="mt-3 max-w-2xl text-sm text-[#9ca3af]">
-          Ședințe foto, detalii de pictură manuală, proces de atelier și piese 1-of-1 reworked.
+          Ședințe foto, videoclipuri cu procesul de atelier, detalii de pictură manuală și piese 1-of-1 reworked.
         </p>
 
         <div className="mt-6 flex flex-wrap gap-2">
@@ -54,42 +55,65 @@ export default function GalleryPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((item) => (
-          <figure
-            key={item.id}
-            className="group overflow-hidden border border-[#262626] bg-[#0d0d0d]"
-          >
-            <button
-              type="button"
-              onClick={() => setSelected(item)}
-              aria-label={`Deschide imaginea: ${item.caption}`}
-              className="block w-full overflow-hidden bg-[#141414]"
+        {filtered.map((item) => {
+          const isVideo = isVideoUrl(item.image);
+          return (
+            <figure
+              key={item.id}
+              className="group overflow-hidden border border-[#262626] bg-[#0d0d0d]"
             >
-              <img
-                src={item.image}
-                alt={item.caption}
-                loading="lazy"
-                className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-              />
-            </button>
-            <figcaption className="flex items-start justify-between gap-3 border-t border-[#222222] p-4">
-              <div>
-                <span className="inline-block border border-[#333333] bg-[#141414] px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-[#d1d5db]">
-                  {item.tag}
-                </span>
-                <p className="mt-2 text-sm text-[#e5e7eb]">{item.caption}</p>
-              </div>
-              {item.productSlug && (
-                <Link
-                  href={`/product/${item.productSlug}`}
-                  className="inline-flex shrink-0 items-center gap-1 border border-[#f2f0eb] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#f2f0eb] hover:bg-[#f2f0eb] hover:text-[#080808]"
-                >
-                  Piesa <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                </Link>
-              )}
-            </figcaption>
-          </figure>
-        ))}
+              <button
+                type="button"
+                onClick={() => setSelected(item)}
+                aria-label={
+                  isVideo
+                    ? `Deschide videoclipul: ${item.caption}`
+                    : `Deschide imaginea: ${item.caption}`
+                }
+                className="relative block w-full overflow-hidden bg-[#141414]"
+              >
+                {isVideo ? (
+                  <>
+                    <video
+                      src={item.image.includes('#') ? item.image : `${item.image}#t=0.001`}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="aspect-[4/5] w-full bg-[#060606] object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                    <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 border border-white/25 bg-black/80 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#f2f0eb]">
+                      <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                      Video
+                    </span>
+                  </>
+                ) : (
+                  <img
+                    src={item.image}
+                    alt={item.caption}
+                    loading="lazy"
+                    className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                )}
+              </button>
+              <figcaption className="flex items-start justify-between gap-3 border-t border-[#222222] p-4">
+                <div>
+                  <span className="inline-block border border-[#333333] bg-[#141414] px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-[#d1d5db]">
+                    {item.tag}
+                  </span>
+                  <p className="mt-2 text-sm text-[#e5e7eb]">{item.caption}</p>
+                </div>
+                {item.productSlug && (
+                  <Link
+                    href={`/product/${item.productSlug}`}
+                    className="inline-flex shrink-0 items-center gap-1 border border-[#f2f0eb] px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#f2f0eb] hover:bg-[#f2f0eb] hover:text-[#080808]"
+                  >
+                    Piesa <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </Link>
+                )}
+              </figcaption>
+            </figure>
+          );
+        })}
       </div>
 
       <ModalDialog
@@ -113,11 +137,22 @@ export default function GalleryPage() {
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <img
-              src={selected.image}
-              alt={selected.caption}
-              className="max-h-[72dvh] w-full bg-[#060606] object-contain"
-            />
+            {isVideoUrl(selected.image) ? (
+              <video
+                key={selected.id}
+                src={selected.image}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-[72dvh] w-full bg-[#060606] object-contain"
+              />
+            ) : (
+              <img
+                src={selected.image}
+                alt={selected.caption}
+                className="max-h-[72dvh] w-full bg-[#060606] object-contain"
+              />
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#262626] p-4">
               <p className="text-sm text-[#f2f0eb]">{selected.caption}</p>
               {selected.productSlug && (

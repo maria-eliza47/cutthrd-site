@@ -12,6 +12,7 @@ import {
   ADMIN_EMAILS,
   DEFAULT_ACCOUNTS,
   DEFAULT_SETTINGS,
+  INITIAL_EVENTS,
   INITIAL_GALLERY,
   INITIAL_PRODUCTS,
   INITIAL_REVIEWS,
@@ -19,13 +20,18 @@ import {
 import {
   isSupabaseConfigured,
   supabase,
+  uploadMediaAsset,
   uploadMediaImage,
 } from './supabaseClient';
+import { isVideoUrl } from './imageUtils';
 import type {
+  BrandEvent,
   Category,
   CategoryFilter,
   ContactMethod,
   DeliveryMethod,
+  EventMediaItem,
+  EventStatus,
   GalleryItem,
   Order,
   OrderItem,
@@ -52,6 +58,7 @@ interface PersistedState {
   products: Product[];
   reviews: Review[];
   gallery: GalleryItem[];
+  events: BrandEvent[];
   orders: Order[];
   cart: string[];
   favorites: string[];
@@ -64,6 +71,7 @@ const DEFAULT_STATE: PersistedState = {
   products: INITIAL_PRODUCTS,
   reviews: INITIAL_REVIEWS,
   gallery: INITIAL_GALLERY,
+  events: INITIAL_EVENTS,
   orders: [],
   cart: [],
   favorites: [],
@@ -115,6 +123,43 @@ function mapGalleryRow(row: Record<string, unknown>): GalleryItem {
     caption: String(row.caption),
     tag: String(row.tag ?? 'LOOKBOOK'),
     productSlug: row.product_slug ? String(row.product_slug) : undefined,
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+  };
+}
+
+function mapEventRow(row: Record<string, unknown>): BrandEvent {
+  const rawMedia = Array.isArray(row.media) ? row.media : [];
+  const media: EventMediaItem[] = rawMedia
+    .filter(
+      (m): m is Record<string, unknown> =>
+        Boolean(m && typeof m === 'object' && 'url' in m)
+    )
+    .map((m) => {
+      const url = String(m.url ?? '');
+      const rawType = m.type;
+      const type: 'image' | 'video' =
+        rawType === 'video' || rawType === 'image'
+          ? rawType
+          : isVideoUrl(url)
+            ? 'video'
+            : 'image';
+      return {
+        url,
+        type,
+        caption: m.caption ? String(m.caption) : undefined,
+      };
+    })
+    .filter((m) => m.url.length > 0);
+
+  const status: EventStatus = row.status === 'past' ? 'past' : 'upcoming';
+  return {
+    id: String(row.id),
+    title: String(row.title ?? ''),
+    eventDate: String(row.event_date ?? ''),
+    location: String(row.location ?? ''),
+    status,
+    description: String(row.description ?? ''),
+    media,
     createdAt: String(row.created_at ?? new Date().toISOString()),
   };
 }
@@ -199,9 +244,11 @@ interface PlaceOrderInput {
 interface StoreContextValue {
   hydrated: boolean;
   supabaseStatus: SupabaseStatus;
+  eventsTableReady: boolean;
   products: Product[];
   reviews: Review[];
   gallery: GalleryItem[];
+  events: BrandEvent[];
   orders: Order[];
   cart: string[];
   cartProducts: Product[];
@@ -226,6 +273,10 @@ interface StoreContextValue {
   toastMessage: string | null;
   showToast: (msg: string) => void;
   uploadImage: (file: File, folder: 'products' | 'gallery') => Promise<string>;
+  uploadMedia: (
+    file: File,
+    folder: 'products' | 'gallery' | 'events'
+  ) => Promise<{ url: string; mediaType: 'image' | 'video' }>;
   addToCart: (productId: string) => boolean;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
@@ -246,6 +297,11 @@ interface StoreContextValue {
     input: Omit<GalleryItem, 'id' | 'createdAt'>
   ) => Promise<GalleryItem | null>;
   deleteGalleryItem: (id: string) => Promise<void>;
+  addEvent: (
+    input: Omit<BrandEvent, 'id' | 'createdAt'>
+  ) => Promise<BrandEvent | null>;
+  updateEvent: (id: string, patch: Partial<BrandEvent>) => Promise<void>;
+  deleteEvent: (id: string) => Promise<void>;
   placeOrder: (
     input: PlaceOrderInput
   ) => Promise<{ ok: true; order: Order } | { ok: false; error: string }>;
@@ -281,6 +337,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [supabaseStatus, setSupabaseStatus] = useState<SupabaseStatus>(
     isSupabaseConfigured ? 'needs_sql' : 'demo'
   );
+  const [eventsTableReady, setEventsTableReady] = useState(true);
   const [adminUsers, setAdminUsers] = useState<AdminUserEntry[]>([
     { email: 'blapivus@gmail.com', displayName: 'Maria' },
     { email: 'calinoiualina9@gmail.com', displayName: 'Alina' },
@@ -398,13 +455,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (isSupabaseConfigured && supabase) {
-        const [prodRes, galRes, revRes, setRes, sessRes] = await Promise.all([
+        const [prodRes, galRes, evRes, revRes, setRes, sessRes] = await Promise.all([
           supabase
             .from('products')
             .select('*')
             .order('created_at', { ascending: false }),
           supabase
             .from('gallery_items')
+            .select('*')
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('events')
             .select('*')
             .order('created_at', { ascending: false }),
           supabase
@@ -419,6 +480,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         if (!prodRes.error) {
           setSupabaseStatus('connected');
+          setEventsTableReady(!evRes.error);
           setState((prev) => ({
             ...prev,
             products: (prodRes.data ?? []).map((r) =>
@@ -427,6 +489,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             gallery: (galRes.data ?? []).map((r) =>
               mapGalleryRow(r as Record<string, unknown>)
             ),
+            events: !evRes.error
+              ? (evRes.data ?? []).map((r) =>
+                  mapEventRow(r as Record<string, unknown>)
+                )
+              : prev.events,
             reviews: (revRes.data ?? []).map((r) =>
               mapReviewRow(r as Record<string, unknown>)
             ),
@@ -467,6 +534,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               Array.isArray(parsed.gallery) && parsed.gallery.length > 0
                 ? parsed.gallery
                 : INITIAL_GALLERY,
+            events: Array.isArray(parsed.events) ? parsed.events : INITIAL_EVENTS,
             orders: Array.isArray(parsed.orders) ? parsed.orders : [],
             cart: Array.isArray(parsed.cart) ? parsed.cart : localCart,
             favorites: Array.isArray(parsed.favorites) ? parsed.favorites : localFavs,
@@ -545,6 +613,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const uploadImage = useCallback(
     async (file: File, folder: 'products' | 'gallery') => {
       return uploadMediaImage(file, folder, supabaseStatus === 'connected');
+    },
+    [supabaseStatus]
+  );
+
+  const uploadMedia = useCallback(
+    async (file: File, folder: 'products' | 'gallery' | 'events') => {
+      return uploadMediaAsset(file, folder, supabaseStatus === 'connected');
     },
     [supabaseStatus]
   );
@@ -858,6 +933,105 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }));
     },
     [supabaseStatus, showToast]
+  );
+
+  const addEvent = useCallback(
+    async (
+      input: Omit<BrandEvent, 'id' | 'createdAt'>
+    ): Promise<BrandEvent | null> => {
+      if (supabaseStatus === 'connected' && supabase) {
+        if (!eventsTableReady) {
+          showToast(
+            'Rulează mai întâi supabase/events_migration.sql în Supabase SQL Editor.'
+          );
+          return null;
+        }
+        const { data, error } = await supabase
+          .from('events')
+          .insert({
+            title: input.title,
+            event_date: input.eventDate,
+            location: input.location,
+            status: input.status,
+            description: input.description,
+            media: input.media,
+          })
+          .select('*')
+          .single();
+
+        if (error || !data) {
+          showToast(`Eroare Supabase: ${error?.message ?? 'salvare eveniment eșuată'}`);
+          return null;
+        }
+        const created = mapEventRow(data as Record<string, unknown>);
+        setState((prev) => ({ ...prev, events: [created, ...prev.events] }));
+        return created;
+      }
+
+      const ev: BrandEvent = {
+        ...input,
+        id: `ev-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({ ...prev, events: [ev, ...prev.events] }));
+      return ev;
+    },
+    [supabaseStatus, eventsTableReady, showToast]
+  );
+
+  const updateEvent = useCallback(
+    async (id: string, patch: Partial<BrandEvent>) => {
+      if (supabaseStatus === 'connected' && supabase) {
+        if (!eventsTableReady) {
+          showToast(
+            'Rulează mai întâi supabase/events_migration.sql în Supabase SQL Editor.'
+          );
+          return;
+        }
+        const dbPatch: Record<string, unknown> = {};
+        if (patch.title !== undefined) dbPatch.title = patch.title;
+        if (patch.eventDate !== undefined) dbPatch.event_date = patch.eventDate;
+        if (patch.location !== undefined) dbPatch.location = patch.location;
+        if (patch.status !== undefined) dbPatch.status = patch.status;
+        if (patch.description !== undefined) dbPatch.description = patch.description;
+        if (patch.media !== undefined) dbPatch.media = patch.media;
+
+        const { error } = await supabase.from('events').update(dbPatch).eq('id', id);
+        if (error) {
+          showToast(`Eroare Supabase: ${error.message}`);
+          return;
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        events: prev.events.map((ev) => (ev.id === id ? { ...ev, ...patch } : ev)),
+      }));
+    },
+    [supabaseStatus, eventsTableReady, showToast]
+  );
+
+  const deleteEvent = useCallback(
+    async (id: string) => {
+      if (supabaseStatus === 'connected' && supabase) {
+        if (!eventsTableReady) {
+          showToast(
+            'Rulează mai întâi supabase/events_migration.sql în Supabase SQL Editor.'
+          );
+          return;
+        }
+        const { error } = await supabase.from('events').delete().eq('id', id);
+        if (error) {
+          showToast(`Eroare Supabase: ${error.message}`);
+          return;
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        events: prev.events.filter((ev) => ev.id !== id),
+      }));
+    },
+    [supabaseStatus, eventsTableReady, showToast]
   );
 
   const placeOrder = useCallback(
@@ -1237,9 +1411,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         hydrated,
         supabaseStatus,
+        eventsTableReady,
         products: state.products,
         reviews: state.reviews,
         gallery: state.gallery,
+        events: state.events,
         orders: state.orders,
         cart: state.cart,
         cartProducts,
@@ -1264,6 +1440,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         toastMessage,
         showToast,
         uploadImage,
+        uploadMedia,
         addToCart,
         removeFromCart,
         clearCart,
@@ -1277,6 +1454,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         deleteReview,
         addGalleryItem,
         deleteGalleryItem,
+        addEvent,
+        updateEvent,
+        deleteEvent,
         placeOrder,
         updateOrderStatus,
         updateSettings,

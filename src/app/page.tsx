@@ -9,12 +9,14 @@ import {
   ExternalLink,
   Instagram,
   MessageSquarePlus,
+  Play,
   Search,
   SlidersHorizontal,
   Star,
   X,
 } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
+import { isVideoUrl } from '@/lib/imageUtils';
 import { ProductCard } from '@/components/ProductCard';
 import type { CategoryFilter } from '@/lib/types';
 
@@ -191,34 +193,29 @@ function HomeContent() {
                 Gallery
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
+              <Link
+                href="/events"
+                className="inline-flex min-h-11 items-center gap-2 border border-[#404040] bg-[#111111] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb] transition-colors hover:border-[#f2f0eb]"
+              >
+                Events
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
           </div>
 
-          {/* Focal Editorial Visual */}
-          <div className="grid grid-cols-12 gap-2.5 lg:col-span-6">
-            <div className="col-span-12 overflow-hidden border border-[#262626] bg-[#141414] sm:col-span-7">
-              <img
-                src="/images/studio-red-chain-tee-1.jpg"
-                alt="CUTTHRD 1 of 1 Studio Drop"
-                fetchPriority="high"
-                className="aspect-[16/10] w-full object-cover object-top sm:aspect-[4/5]"
+          {/* Focal Brand Emblem — Round Logo Only */}
+          <div className="flex items-center justify-center py-2 lg:col-span-6 lg:py-0">
+            <div className="relative flex items-center justify-center rounded-full p-2">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(242,240,235,0.12)_0%,transparent_70%)] blur-xl"
               />
-            </div>
-            <div className="hidden flex-col gap-2.5 sm:col-span-5 sm:flex">
-              <div className="overflow-hidden border border-[#262626] bg-[#080808]">
-                <img
-                  src="/images/cutthrd-logo-wide.jpg"
-                  alt="CUTTHRD Chrome Emblem"
-                  className="aspect-square w-full object-cover"
-                />
-              </div>
-              <div className="flex-1 overflow-hidden border border-[#262626] bg-[#141414]">
-                <img
-                  src="/images/studio-altered-sweat-2.jpg"
-                  alt="ALTERED Bleached Chain Sweatshirt — CUTTHRD"
-                  className="h-full w-full object-cover object-top"
-                />
-              </div>
+              <img
+                src="/images/cutthrd-logo.png"
+                alt="CUTTHRD® — Emblemă oficială 1 of 1"
+                fetchPriority="high"
+                className="relative h-56 w-56 rounded-full border border-[#262626] bg-[#080808] object-contain drop-shadow-[0_0_45px_rgba(242,240,235,0.12)] sm:h-72 sm:w-72 lg:h-80 lg:w-80"
+              />
             </div>
           </div>
         </div>
@@ -361,23 +358,42 @@ function HomeContent() {
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4">
-            {gallery.slice(0, 4).map((item) => (
-              <Link
-                key={item.id}
-                href="/gallery"
-                className="group relative aspect-[4/5] overflow-hidden border border-[#262626] bg-[#141414]"
-              >
-                <img
-                  src={item.image}
-                  alt={item.caption}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <span className="absolute bottom-2 left-2 border border-white/25 bg-black/75 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-[#f2f0eb]">
-                  {item.tag}
-                </span>
-              </Link>
-            ))}
+            {gallery.slice(0, 4).map((item) => {
+              const isVideo = isVideoUrl(item.image);
+              return (
+                <Link
+                  key={item.id}
+                  href="/gallery"
+                  className="group relative aspect-[4/5] overflow-hidden border border-[#262626] bg-[#141414]"
+                >
+                  {isVideo ? (
+                    <>
+                      <video
+                        src={item.image.includes('#') ? item.image : `${item.image}#t=0.001`}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full bg-[#060606] object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <span className="absolute right-2 top-2 inline-flex items-center gap-1 border border-white/25 bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#f2f0eb]">
+                        <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                        Video
+                      </span>
+                    </>
+                  ) : (
+                    <img
+                      src={item.image}
+                      alt={item.caption}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  )}
+                  <span className="absolute bottom-2 left-2 border border-white/25 bg-black/75 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-[#f2f0eb]">
+                    {item.tag}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -604,7 +620,6 @@ function HomeContent() {
               rel="noopener noreferrer"
               className="inline-flex min-h-10 items-center gap-2 border border-[#333333] bg-[#111111] px-4 font-mono text-xs uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
             >
-              <span className="font-bold">TT</span>
               TikTok
               <ExternalLink className="h-3 w-3 opacity-60" aria-hidden="true" />
             </a>

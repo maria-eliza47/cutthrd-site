@@ -1,4 +1,5 @@
 import type {
+  BrandEvent,
   Category,
   EasyboxLocker,
   GalleryItem,
@@ -396,6 +397,8 @@ export const INITIAL_GALLERY: GalleryItem[] = [
     createdAt: '2026-11-22T12:00:00Z',
   },
 ];
+
+export const INITIAL_EVENTS: BrandEvent[] = [];
 
 export const INITIAL_REVIEWS: Review[] = [
   {

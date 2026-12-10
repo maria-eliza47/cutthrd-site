@@ -6,6 +6,7 @@ import { Footer } from '@/components/Footer';
 import { CartDrawer } from '@/components/CartDrawer';
 import { AuthModal } from '@/components/AuthModal';
 import { MenuDrawer } from '@/components/MenuDrawer';
+import { SideChains } from '@/components/SideChains';
 import { Toast } from '@/components/Toast';
 
 export const viewport: Viewport = {
@@ -118,7 +119,8 @@ export default function RootLayout({
       <body className="flex min-h-dvh flex-col bg-[#080808] text-[#f2f0eb] antialiased">
         <StoreProvider>
           <Navbar />
-          <main className="flex-1">{children}</main>
+          <SideChains />
+          <main className="relative z-20 flex-1">{children}</main>
           <Footer />
           <CartDrawer />
           <MenuDrawer />

@@ -49,8 +49,7 @@ export function Footer() {
               rel="noopener noreferrer"
               className="inline-flex min-h-10 items-center gap-2 border border-[#333333] bg-[#111111] px-4 py-2 font-mono text-xs uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
             >
-              <span className="font-bold">TT</span>
-              TikTok @cutthrd
+              TikTok
               <ExternalLink className="h-3 w-3 opacity-60" aria-hidden="true" />
             </a>
             {settings.contactEmail.trim() && (
@@ -94,6 +93,11 @@ export function Footer() {
             <li>
               <Link href="/gallery" className="hover:text-[#f2f0eb]">
                 Lookbook / Gallery
+              </Link>
+            </li>
+            <li>
+              <Link href="/events" className="hover:text-[#f2f0eb]">
+                Events
               </Link>
             </li>
             <li>

@@ -5,17 +5,21 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   ArrowRight,
+  Calendar,
   Check,
   Copy,
   Edit3,
   Eye,
   EyeOff,
+  Film,
   ImagePlus,
   Images,
   Instagram,
+  MapPin,
   MessageCircle,
   Package,
   Phone,
+  Play,
   Plus,
   RotateCcw,
   Settings as SettingsIcon,
@@ -26,15 +30,29 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '@/lib/StoreContext';
-import { slugify } from '@/lib/imageUtils';
+import { isVideoUrl, slugify } from '@/lib/imageUtils';
 import {
   CATEGORY_LABELS,
   TECHNIQUE_SUGGESTIONS,
 } from '@/lib/seedData';
 import { ModalDialog } from '@/components/ModalDialog';
-import type { Category, Order, OrderStatus, Product } from '@/lib/types';
+import type {
+  BrandEvent,
+  Category,
+  EventMediaItem,
+  EventStatus,
+  Order,
+  OrderStatus,
+  Product,
+} from '@/lib/types';
 
-type AdminTab = 'products' | 'orders' | 'gallery' | 'reviews' | 'settings';
+type AdminTab =
+  | 'products'
+  | 'orders'
+  | 'gallery'
+  | 'events'
+  | 'reviews'
+  | 'settings';
 
 const EMPTY_FORM = {
   title: '',
@@ -55,13 +73,16 @@ export default function AdminPage() {
     hydrated,
     currentUser,
     supabaseStatus,
+    eventsTableReady,
     adminUsers,
     products,
     orders,
     gallery,
+    events,
     reviews,
     settings,
     uploadImage,
+    uploadMedia,
     addProduct,
     updateProduct,
     deleteProduct,
@@ -69,6 +90,9 @@ export default function AdminPage() {
     updateOrderStatus,
     addGalleryItem,
     deleteGalleryItem,
+    addEvent,
+    updateEvent,
+    deleteEvent,
     toggleReviewApproval,
     deleteReview,
     updateSettings,
@@ -94,6 +118,17 @@ export default function AdminPage() {
   const [galTag, setGalTag] = useState('LOOKBOOK');
   const [galProductSlug, setGalProductSlug] = useState('');
   const [uploadingGal, setUploadingGal] = useState(false);
+
+  // Events form state
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [evTitle, setEvTitle] = useState('');
+  const [evDate, setEvDate] = useState('');
+  const [evLocation, setEvLocation] = useState('');
+  const [evStatus, setEvStatus] = useState<EventStatus>('upcoming');
+  const [evDescription, setEvDescription] = useState('');
+  const [evMedia, setEvMedia] = useState<EventMediaItem[]>([]);
+  const [uploadingEvMedia, setUploadingEvMedia] = useState(false);
+  const [savingEvent, setSavingEvent] = useState(false);
 
   // Settings & Admin team state
   const [settingsDraft, setSettingsDraft] = useState(settings);
@@ -386,6 +421,7 @@ export default function AdminPage() {
           { id: 'products', label: `Produse (${products.length})`, icon: Package },
           { id: 'orders', label: `Comenzi (${orders.length})`, icon: Copy },
           { id: 'gallery', label: `Galerie (${gallery.length})`, icon: ImagePlus },
+          { id: 'events', label: `Evenimente (${events.length})`, icon: Calendar },
           { id: 'reviews', label: `Reviews (${reviews.length})`, icon: Star },
           { id: 'settings', label: 'Setări Magazin', icon: SettingsIcon },
         ].map((t) => {
@@ -676,7 +712,7 @@ export default function AdminPage() {
             onSubmit={async (e) => {
               e.preventDefault();
               if (!galImage || !galCaption.trim()) {
-                showToast('Încarcă o poză și scrie o descriere.');
+                showToast('Încarcă o poză sau un videoclip și scrie o descriere.');
                 return;
               }
               const created = await addGalleryItem({
@@ -689,12 +725,12 @@ export default function AdminPage() {
               setGalImage('');
               setGalCaption('');
               setGalProductSlug('');
-              showToast('Fotografie adăugată în Galerie!');
+              showToast('Element adăugat în Galerie!');
             }}
             className="space-y-4 border border-[#262626] bg-[#0c0c0c] p-5 lg:col-span-5"
           >
             <h2 className="font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
-              Încarcă poză nouă în Galerie / Lookbook
+              Încarcă poză / videoclip în Galerie
             </h2>
 
             <div>
@@ -702,18 +738,18 @@ export default function AdminPage() {
                 htmlFor="gal-file"
                 className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
               >
-                Selectează poză (telefon / laptop)
+                Selectează poză sau video (MP4/MOV, max 45 MB)
               </label>
               <input
                 id="gal-file"
                 type="file"
-                accept="image/*"
+                accept="image/*,video/mp4,video/webm,video/quicktime,.mov,.mp4,.webm"
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
                   setUploadingGal(true);
                   try {
-                    const url = await uploadImage(file, 'gallery');
+                    const { url } = await uploadMedia(file, 'gallery');
                     setGalImage(url);
                   } catch (err) {
                     showToast(
@@ -721,22 +757,32 @@ export default function AdminPage() {
                     );
                   } finally {
                     setUploadingGal(false);
+                    e.target.value = '';
                   }
                 }}
                 className="w-full text-xs text-[#9ca3af]"
               />
               {uploadingGal && (
                 <p className="mt-1 font-mono text-xs text-[#9ca3af]">
-                  Se încarcă imaginea...
+                  Se încarcă fișierul...
                 </p>
               )}
-              {galImage && (
-                <img
-                  src={galImage}
-                  alt="Previzualizare galerie"
-                  className="mt-3 h-40 w-full border border-[#333333] object-cover"
-                />
-              )}
+              {galImage &&
+                (isVideoUrl(galImage) ? (
+                  <video
+                    src={galImage}
+                    controls
+                    muted
+                    playsInline
+                    className="mt-3 max-h-48 w-full border border-[#333333] bg-[#060606] object-contain"
+                  />
+                ) : (
+                  <img
+                    src={galImage}
+                    alt="Previzualizare galerie"
+                    className="mt-3 h-40 w-full border border-[#333333] object-cover"
+                  />
+                ))}
             </div>
 
             <div>
@@ -804,37 +850,482 @@ export default function AdminPage() {
           </form>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-7">
-            {gallery.map((g) => (
-              <div
-                key={g.id}
-                className="relative border border-[#262626] bg-[#0c0c0c]"
-              >
-                <img
-                  src={g.image}
-                  alt={g.caption}
-                  className="aspect-[4/5] w-full object-cover"
-                />
+            {gallery.map((g) => {
+              const isVideo = isVideoUrl(g.image);
+              return (
+                <div
+                  key={g.id}
+                  className="relative border border-[#262626] bg-[#0c0c0c]"
+                >
+                  {isVideo ? (
+                    <div className="relative">
+                      <video
+                        src={g.image.includes('#') ? g.image : `${g.image}#t=0.001`}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="aspect-[4/5] w-full bg-[#060606] object-cover"
+                      />
+                      <span className="absolute left-2 top-2 inline-flex items-center gap-1 border border-white/25 bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#f2f0eb]">
+                        <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                        Video
+                      </span>
+                    </div>
+                  ) : (
+                    <img
+                      src={g.image}
+                      alt={g.caption}
+                      className="aspect-[4/5] w-full object-cover"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      deleteGalleryItem(g.id);
+                      showToast('Element șters din galerie.');
+                    }}
+                    aria-label={`Șterge ${g.caption}`}
+                    className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center border border-[#404040] bg-[#080808]/90 text-[#f87171]"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <div className="p-2.5">
+                    <span className="font-mono text-[10px] uppercase text-[#9ca3af]">
+                      {g.tag}
+                    </span>
+                    <p className="mt-1 line-clamp-2 text-xs text-[#e5e7eb]">
+                      {g.caption}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3B: EVENTS */}
+      {tab === 'events' && (
+        <div className="grid gap-8 lg:grid-cols-12">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!evTitle.trim() || !evDate.trim()) {
+                showToast('Completează titlul și data evenimentului.');
+                return;
+              }
+              setSavingEvent(true);
+              try {
+                const payload = {
+                  title: evTitle.trim(),
+                  eventDate: evDate.trim(),
+                  location: evLocation.trim(),
+                  status: evStatus,
+                  description: evDescription.trim(),
+                  media: evMedia,
+                };
+                if (editingEventId) {
+                  await updateEvent(editingEventId, payload);
+                  showToast('Eveniment actualizat!');
+                } else {
+                  const created = await addEvent(payload);
+                  if (!created) return;
+                  showToast('Eveniment adăugat în /events!');
+                }
+                setEditingEventId(null);
+                setEvTitle('');
+                setEvDate('');
+                setEvLocation('');
+                setEvStatus('upcoming');
+                setEvDescription('');
+                setEvMedia([]);
+              } finally {
+                setSavingEvent(false);
+              }
+            }}
+            className="space-y-4 border border-[#262626] bg-[#0c0c0c] p-5 lg:col-span-5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-mono text-xs font-bold uppercase tracking-widest text-[#f2f0eb]">
+                {editingEventId ? 'Editează Eveniment' : 'Adaugă Eveniment nou'}
+              </h2>
+              {editingEventId && (
                 <button
                   type="button"
                   onClick={() => {
-                    deleteGalleryItem(g.id);
-                    showToast('Poză ștearsă din galerie.');
+                    setEditingEventId(null);
+                    setEvTitle('');
+                    setEvDate('');
+                    setEvLocation('');
+                    setEvStatus('upcoming');
+                    setEvDescription('');
+                    setEvMedia([]);
                   }}
-                  aria-label={`Șterge ${g.caption}`}
-                  className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center border border-[#404040] bg-[#080808]/90 text-[#f87171]"
+                  className="font-mono text-[11px] uppercase text-[#9ca3af] underline hover:text-[#f2f0eb]"
                 >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Anulează editarea
                 </button>
-                <div className="p-2.5">
-                  <span className="font-mono text-[10px] uppercase text-[#9ca3af]">
-                    {g.tag}
-                  </span>
-                  <p className="mt-1 line-clamp-2 text-xs text-[#e5e7eb]">
-                    {g.caption}
-                  </p>
-                </div>
+              )}
+            </div>
+
+            {supabaseStatus === 'connected' && !eventsTableReady && (
+              <p className="border border-amber-500/40 bg-amber-950/20 p-3 font-mono text-xs text-amber-200">
+                Tabelul <code>events</code> nu există încă în Supabase. Rulează{' '}
+                <code>supabase/events_migration.sql</code> în Supabase → SQL Editor ca să poți salva evenimentele permanent.
+              </p>
+            )}
+
+            <div>
+              <label
+                htmlFor="ev-title"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Titlu eveniment *
+              </label>
+              <input
+                id="ev-title"
+                type="text"
+                required
+                value={evTitle}
+                onChange={(e) => setEvTitle(e.target.value)}
+                placeholder="ex. Yard Sale / Pop-up CUTTHRD București"
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="ev-date"
+                  className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+                >
+                  Dată / Perioadă *
+                </label>
+                <input
+                  id="ev-date"
+                  type="text"
+                  required
+                  value={evDate}
+                  onChange={(e) => setEvDate(e.target.value)}
+                  placeholder="ex. 18–19 Mai 2026"
+                  className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+                />
               </div>
-            ))}
+
+              <div>
+                <label
+                  htmlFor="ev-status"
+                  className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+                >
+                  Status
+                </label>
+                <select
+                  id="ev-status"
+                  value={evStatus}
+                  onChange={(e) => setEvStatus(e.target.value as EventStatus)}
+                  className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-sm text-[#f2f0eb]"
+                >
+                  <option value="upcoming">Urmează</option>
+                  <option value="past">Trecut / Arhivă</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="ev-location"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Locație
+              </label>
+              <input
+                id="ev-location"
+                type="text"
+                value={evLocation}
+                onChange={(e) => setEvLocation(e.target.value)}
+                placeholder="ex. București, Târgul Vintage / Str. X"
+                className="min-h-11 w-full border border-[#303030] bg-[#080808] px-3 text-[#f2f0eb]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="ev-desc"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Descriere (program, ce piese aducem, detalii)
+              </label>
+              <textarea
+                id="ev-desc"
+                rows={4}
+                value={evDescription}
+                onChange={(e) => setEvDescription(e.target.value)}
+                placeholder="Scrie detalii despre eveniment, ore, locație exactă, piese 1-of-1 disponibile acolo..."
+                className="w-full border border-[#303030] bg-[#080808] p-3 text-[#f2f0eb]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="ev-files"
+                className="mb-1.5 block font-mono text-xs uppercase text-[#d1d5db]"
+              >
+                Poze & Videoclipuri (poți selecta mai multe, video max 45 MB)
+              </label>
+              <input
+                id="ev-files"
+                type="file"
+                multiple
+                accept="image/*,video/mp4,video/webm,video/quicktime,.mov,.mp4,.webm"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  if (files.length === 0) return;
+                  setUploadingEvMedia(true);
+                  try {
+                    const uploaded: EventMediaItem[] = [];
+                    for (const file of files) {
+                      const { url, mediaType } = await uploadMedia(file, 'events');
+                      uploaded.push({ url, type: mediaType });
+                    }
+                    setEvMedia((prev) => [...prev, ...uploaded]);
+                  } catch (err) {
+                    showToast(
+                      err instanceof Error ? err.message : 'Eroare upload media.'
+                    );
+                  } finally {
+                    setUploadingEvMedia(false);
+                    e.target.value = '';
+                  }
+                }}
+                className="w-full text-xs text-[#9ca3af]"
+              />
+              {uploadingEvMedia && (
+                <p className="mt-1 font-mono text-xs text-[#9ca3af]">
+                  Se încarcă pozele / clipurile...
+                </p>
+              )}
+
+              {evMedia.length > 0 && (
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {evMedia.map((item, idx) => (
+                    <div
+                      key={`${item.url}-${idx}`}
+                      className="group relative border border-[#333333] bg-[#080808]"
+                    >
+                      {item.type === 'video' ? (
+                        <video
+                          src={
+                            item.url.includes('#')
+                              ? item.url
+                              : `${item.url}#t=0.001`
+                          }
+                          muted
+                          playsInline
+                          preload="metadata"
+                          className="aspect-square w-full bg-[#060606] object-cover"
+                        />
+                      ) : (
+                        <img
+                          src={item.url}
+                          alt={`Media eveniment ${idx + 1}`}
+                          className="aspect-square w-full object-cover"
+                        />
+                      )}
+                      <span className="absolute left-1 top-1 border border-white/20 bg-black/80 px-1 py-0.5 font-mono text-[9px] font-bold uppercase text-[#f2f0eb]">
+                        {item.type === 'video' ? 'VIDEO' : 'FOTO'}
+                      </span>
+                      <div className="flex items-center justify-between border-t border-[#262626] bg-[#101010] px-1 py-1">
+                        <div className="flex gap-1">
+                          {idx > 0 && (
+                            <button
+                              type="button"
+                              aria-label="Mută stânga"
+                              onClick={() =>
+                                setEvMedia((prev) => {
+                                  const next = [...prev];
+                                  [next[idx - 1], next[idx]] = [
+                                    next[idx],
+                                    next[idx - 1],
+                                  ];
+                                  return next;
+                                })
+                              }
+                              className="p-1 text-[#d1d5db] hover:text-[#f2f0eb]"
+                            >
+                              <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          )}
+                          {idx < evMedia.length - 1 && (
+                            <button
+                              type="button"
+                              aria-label="Mută dreapta"
+                              onClick={() =>
+                                setEvMedia((prev) => {
+                                  const next = [...prev];
+                                  [next[idx + 1], next[idx]] = [
+                                    next[idx],
+                                    next[idx + 1],
+                                  ];
+                                  return next;
+                                })
+                              }
+                              className="p-1 text-[#d1d5db] hover:text-[#f2f0eb]"
+                            >
+                              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Șterge fișier ${idx + 1}`}
+                          onClick={() =>
+                            setEvMedia((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="p-1 text-[#f87171]"
+                        >
+                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingEvent || uploadingEvMedia}
+              className="min-h-11 w-full border border-[#f2f0eb] bg-[#f2f0eb] font-mono text-xs font-bold uppercase tracking-widest text-[#080808] disabled:opacity-60"
+            >
+              {savingEvent
+                ? 'Se salvează...'
+                : editingEventId
+                  ? 'Salvează modificările'
+                  : 'Publică Eveniment'}
+            </button>
+          </form>
+
+          <div className="space-y-3 lg:col-span-7">
+            {events.length === 0 ? (
+              <div className="border border-[#262626] bg-[#0c0c0c] p-10 text-center font-mono text-xs uppercase tracking-wider text-[#9ca3af]">
+                Nu există evenimente publicate încă. Adaugă primul târg sau pop-up în stânga.
+              </div>
+            ) : (
+              events.map((ev: BrandEvent) => {
+                const cover = ev.media[0];
+                return (
+                  <div
+                    key={ev.id}
+                    className="flex flex-wrap items-start justify-between gap-4 border border-[#262626] bg-[#0c0c0c] p-4"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                      {cover ? (
+                        cover.type === 'video' ? (
+                          <div className="relative h-20 w-16 shrink-0 border border-[#262626] bg-[#060606]">
+                            <video
+                              src={
+                                cover.url.includes('#')
+                                  ? cover.url
+                                  : `${cover.url}#t=0.001`
+                              }
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="h-full w-full object-cover"
+                            />
+                            <Film
+                              className="absolute bottom-1 right-1 h-3.5 w-3.5 text-[#f2f0eb]"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        ) : (
+                          <img
+                            src={cover.url}
+                            alt={ev.title}
+                            className="h-20 w-16 shrink-0 border border-[#262626] object-cover"
+                          />
+                        )
+                      ) : (
+                        <div className="flex h-20 w-16 shrink-0 items-center justify-center border border-[#262626] bg-[#121212] text-[#737373]">
+                          <Calendar className="h-5 w-5" aria-hidden="true" />
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                              ev.status === 'upcoming'
+                                ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-300'
+                                : 'border-[#333333] bg-[#141414] text-[#9ca3af]'
+                            }`}
+                          >
+                            {ev.status === 'upcoming' ? 'URMEAZĂ' : 'TRECUT'}
+                          </span>
+                          <span className="font-mono text-xs text-[#d1d5db]">
+                            {ev.eventDate}
+                          </span>
+                          {ev.location && (
+                            <span className="inline-flex items-center gap-1 font-mono text-xs text-[#9ca3af]">
+                              <MapPin className="h-3 w-3" aria-hidden="true" />
+                              {ev.location}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-1 font-sans text-sm font-bold uppercase text-[#f2f0eb]">
+                          {ev.title}
+                        </h3>
+                        {ev.description && (
+                          <p className="mt-1 line-clamp-2 text-xs text-[#9ca3af]">
+                            {ev.description}
+                          </p>
+                        )}
+                        <p className="mt-1.5 font-mono text-[10px] uppercase text-[#737373]">
+                          {ev.media.length}{' '}
+                          {ev.media.length === 1 ? 'fișier media' : 'fișiere media'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingEventId(ev.id);
+                          setEvTitle(ev.title);
+                          setEvDate(ev.eventDate);
+                          setEvLocation(ev.location);
+                          setEvStatus(ev.status);
+                          setEvDescription(ev.description);
+                          setEvMedia(ev.media);
+                        }}
+                        aria-label={`Editează ${ev.title}`}
+                        className="flex h-9 w-9 items-center justify-center border border-[#333333] bg-[#141414] text-[#f2f0eb] hover:border-[#f2f0eb]"
+                      >
+                        <Edit3 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Ștergi definitiv evenimentul „${ev.title}”?`
+                            )
+                          ) {
+                            void deleteEvent(ev.id);
+                            showToast('Eveniment șters.');
+                          }
+                        }}
+                        aria-label={`Șterge ${ev.title}`}
+                        className="flex h-9 w-9 items-center justify-center border border-[#333333] bg-[#141414] text-[#f87171] hover:border-[#f87171]"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       )}

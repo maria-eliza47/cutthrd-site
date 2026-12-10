@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Calendar,
   Check,
   Heart,
   Image as ImageIcon,
@@ -329,6 +330,15 @@ export function MenuDrawer() {
                 >
                   <ImageIcon className="h-4 w-4" aria-hidden="true" />
                   <span>Lookbook / Gallery</span>
+                </Link>
+
+                <Link
+                  href="/events"
+                  onClick={closeDrawer}
+                  className="flex min-h-11 items-center gap-2 border border-[#242424] bg-[#111111] px-3.5 font-mono text-xs uppercase tracking-wider text-[#f2f0eb] hover:border-[#f2f0eb]"
+                >
+                  <Calendar className="h-4 w-4" aria-hidden="true" />
+                  <span>Events</span>
                 </Link>
 
                 <Link
