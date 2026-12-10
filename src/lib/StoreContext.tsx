@@ -306,6 +306,7 @@ interface StoreContextValue {
     input: PlaceOrderInput
   ) => Promise<{ ok: true; order: Order } | { ok: false; error: string }>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+  deleteOrder: (orderId: string) => Promise<boolean>;
   updateSettings: (patch: Partial<StoreSettings>) => Promise<void>;
   signIn: (
     email: string,
@@ -1170,6 +1171,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [supabaseStatus, showToast]
   );
 
+  const deleteOrder = useCallback(
+    async (orderId: string): Promise<boolean> => {
+      if (supabaseStatus === 'connected' && supabase) {
+        const { error } = await supabase
+          .from('orders')
+          .delete()
+          .eq('id', orderId);
+        if (error) {
+          showToast(`Eroare Supabase: ${error.message}`);
+          return false;
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.filter((o) => o.id !== orderId),
+      }));
+      return true;
+    },
+    [supabaseStatus, showToast]
+  );
+
   const updateSettings = useCallback(
     async (patch: Partial<StoreSettings>) => {
       const merged = { ...state.settings, ...patch };
@@ -1459,6 +1481,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         deleteEvent,
         placeOrder,
         updateOrderStatus,
+        deleteOrder,
         updateSettings,
         signIn,
         signUp,

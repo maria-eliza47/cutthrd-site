@@ -95,6 +95,7 @@ export default function AdminPage() {
     deleteProduct,
     toggleProductStock,
     updateOrderStatus,
+    deleteOrder,
     addGalleryItem,
     deleteGalleryItem,
     addEvent,
@@ -762,6 +763,27 @@ export default function AdminPage() {
                     >
                       <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                       Copiază pt AWB
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (
+                          !window.confirm(
+                            `Ștergi definitiv comanda ${o.orderNumber} (${o.customerName})?\n\nDacă piesele din această comandă de probă sunt pe Sold Out, le poți marca Disponibil din tab-ul Produse.`
+                          )
+                        ) {
+                          return;
+                        }
+                        const ok = await deleteOrder(o.id);
+                        if (ok) {
+                          showToast(`Comanda ${o.orderNumber} a fost ștearsă.`);
+                        }
+                      }}
+                      aria-label={`Șterge comanda ${o.orderNumber}`}
+                      className="inline-flex min-h-9 items-center gap-1.5 border border-[#333333] bg-[#141414] px-3 font-mono text-[11px] uppercase text-[#f87171] hover:border-[#ef4444]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Șterge
                     </button>
                   </div>
                 </div>
